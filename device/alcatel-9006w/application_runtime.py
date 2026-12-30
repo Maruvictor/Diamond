@@ -410,7 +410,7 @@ def prepare_runtime(root: Path, records):
     normalize_links(root, remove_dangling=True)
 
 
-def prepare_startup_caches(root: Path):
+def prepare_startup_caches(root: Path, *, arm64=False):
     """Build caches for the read-only ARMhf userspace shared by both images."""
     root = root.resolve()
     emulator = shutil.which("qemu-arm-static") or shutil.which("qemu-arm")
@@ -883,7 +883,7 @@ def build_application_runtime(stage, *, cross_compile="arm-linux-gnueabihf-", jo
         camera.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE.parent / "common/diamond-camera.py", camera)
         camera.chmod(0o644)
-        prepare_startup_caches(root)
+        prepare_startup_caches(root, arm64=arm64)
         dependencies = validate_runtime(root, staged_wine32=windows and not arm64, jobs=jobs, architecture=architecture)
         entries, identity = runtime_inventory(root)
         final = root_parent / "root"

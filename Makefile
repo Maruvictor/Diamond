@@ -202,6 +202,7 @@ test-build-pipeline:
 test-pad-apps:
 	for app in assistant browser emulators maps; do $(PYTHON) -B -m unittest discover -s apps/$$app -v || exit 1; done
 	$(PYTHON) -B -m unittest discover -s device/j36-ultra/tests -p test_pad_apps.py -v
+	$(PYTHON) -B -m unittest discover -s device/alcatel-9006w/tests -p test_application_runtime.py -k startup_caches -v
 test-qualcomm: test-build-pipeline
 	cd tools && $(GO) test $(if $(HOST_TOOL_TAGS),-tags '$(HOST_TOOL_TAGS)') ./internal/qdl/... ./internal/qdlcli/... ./cmd/mvii-flash
 	cd device/alcatel-9006w/target-tools && $(GO) test ./...

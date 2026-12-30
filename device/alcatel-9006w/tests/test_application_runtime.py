@@ -74,6 +74,27 @@ class RuntimeLinkTests(unittest.TestCase):
         _, after = runtime.runtime_inventory(self.root)
         self.assertNotEqual(before, after)
 
+    def test_startup_caches_cover_every_python_app_on_both_architectures(self):
+        # This step runs hours into an image build. Exercise it without the image.
+        starter = self.root / "opt/diamond-apk/share/apk-starter/apk_starter"
+        for arm64 in (False, True):
+            commands = []
+
+            def run(command, **_):
+                commands.append([str(part) for part in command])
+                if "compileall" in commands[-1]:
+                    (starter / "__pycache__").mkdir(parents=True, exist_ok=True)
+                    (starter / "__pycache__/diamond_tiles.cpython-313.pyc").touch()
+                else:
+                    (self.root / "var/cache/fontconfig/fixture.cache-9").touch()
+
+            with self.subTest(arm64=arm64), patch.object(runtime, "run", run):
+                runtime.prepare_startup_caches(self.root, arm64=arm64)
+                compiled = commands[-1]
+                for app in ("books", "assistant", "maps", "browser"):
+                    self.assertIn(str(self.root.resolve() / "opt/diamond" / app), compiled)
+                self.assertEqual(str(self.root.resolve() / "opt/diamond/emulators") in compiled, not arm64)
+
     def test_runtime_identity_rejects_nonascii_paths_before_image_creation(self):
         (self.root / "usr/lib/nonascii-é.so").write_bytes(b"fixture")
         with self.assertRaisesRegex(ValueError, "Unsupported runtime pathname"):
