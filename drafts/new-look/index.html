@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diamond new look, draft</title>
+<meta name="claude:search" content="A working draft of a new interface for the Diamond handheld system. You use it like the console, with an on-screen pad or a keyboard: a Home board of fourteen tiles, retro games, a game menu, AI chat, a keyboard, maps, settings and an SD card message. Black and white, with line drawings made of board game pieces.">
+<style>
+/* The look follows apps/boardgames: one typeface, 2 px lines, solid ink for the selection, circles for pieces. */
+@font-face{font-family:"Familjen Grotesk";font-weight:400 700;src:url(assets/familjen-grotesk.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--soft:light-dark(#5c5c5c,#a8a8a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Familjen Grotesk",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1000px;margin:auto;padding:14px 16px 10px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 24px}
+h1{margin:0;font-size:25px;line-height:1.1;font-weight:600;letter-spacing:-.015em}
+.top p{margin:0;font-size:15px;color:var(--soft)}
+.jump{border-block:2px solid var(--ink)}
+.jump div{max-width:1000px;margin:auto;padding:0 16px;display:flex;gap:0 18px;overflow-x:auto;scrollbar-width:none}
+.jump button{flex:none;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.jump [aria-current=true]{font-weight:700;text-decoration-thickness:3px}
+</style>
+<header class="top"><h1>Diamond, new look</h1><p>Draft with sample content</p></header>
+<nav class="jump" aria-label="Screens"><div id="jump"></div></nav>
+
+<style>
+main{max-width:1000px;margin:auto;padding:18px 16px 28px}
+#frame{position:relative;margin:auto;border:2px solid var(--ink);overflow:hidden;touch-action:manipulation}
+#dev{--b:#fff;--i:#000;--s:#5c5c5c;--h:#d4d4d4;width:640px;height:480px;transform-origin:0 0;position:relative;background:var(--b);color:var(--i);display:flex;flex-direction:column;overflow:hidden;line-height:1.3;user-select:none;-webkit-user-select:none}
+#dev.dark{--b:#000;--i:#fff;--s:#a8a8a8;--h:#3a3a3a}
+#dev h2{margin:0;font-size:27px;font-weight:600;letter-spacing:-.015em}
+#dev .on{background:var(--i);color:var(--b)}
+.l{fill:none;stroke:var(--i);stroke-width:2.5}.k{fill:var(--i)}.w{fill:var(--b);stroke:var(--i);stroke-width:2.5}.on .l{stroke:var(--b)}.on .k{fill:var(--b)}.on .w{fill:var(--i);stroke:var(--b)}
+.thin .l,.thin .w{vector-effect:non-scaling-stroke}
+.stat{height:46px;flex:none;padding:0 20px;display:flex;align-items:center;justify-content:space-between;font-size:19px;font-weight:600}.stat span{display:flex;align-items:center;gap:8px}.stat span span+span{margin-left:8px}
+.bar{height:56px;flex:none;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}.bar em{font-style:normal;font-size:18px;color:var(--s)}
+.hint{height:48px;flex:none;border-top:2px solid var(--i);padding:0 20px;display:flex;align-items:center;gap:20px;font-size:18px;background:var(--b);margin-top:auto}
+.hint span{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hint b,.num{min-width:26px;height:26px;border:2px solid var(--i);border-radius:13px;display:grid;place-items:center;font-size:15px;line-height:1;padding:0 5px}
+.say{position:absolute;inset:auto 0 0;height:50px;padding:0 20px;display:flex;align-items:center;font-size:19px;font-weight:600;background:var(--i);color:var(--b);z-index:5}
+.hero{flex:1;display:flex;align-items:center;justify-content:space-between;padding:0 20px 6px}
+.hero h2{font-size:58px!important;line-height:1;letter-spacing:-.03em!important}.hero p{margin:10px 0 0;font-size:20px}
+.board{margin:0 20px 18px;border:2px solid var(--i);display:grid;grid-template-columns:repeat(7,1fr);flex:none}
+.board button{height:84px;display:grid;place-items:center;border-right:2px solid var(--i)}.board button:nth-child(7n){border-right:0}.board button:nth-child(n+8){border-top:2px solid var(--i)}
+.tabs{display:flex;align-items:center;gap:14px;padding:0 20px 14px;flex:none;font-size:16px;font-weight:600;color:var(--s)}
+.tabs div{flex:1;display:flex;border:2px solid var(--i);color:var(--i)}.tabs button{flex:1;height:40px;padding-bottom:3px;font-size:19px;font-weight:600}.tabs button+button{border-left:2px solid var(--i)}
+.two{flex:1;display:grid;grid-template-columns:322px 1fr;min-height:0}.side{padding:0 20px 0 28px;display:flex;flex-direction:column;gap:10px;font-size:19px}.side>svg{align-self:flex-end}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0 20px 4px;font-size:24px;font-weight:600;letter-spacing:-.015em;text-align:left;height:52px}
+.row small{font-size:18px;font-weight:400;letter-spacing:0;color:var(--s)}.on small{color:inherit!important}
+.dot{width:20px;height:20px;border-radius:50%;background:var(--b);flex:none}
+.shot{width:270px;height:203px;object-fit:cover;border:2px solid var(--i);display:block;background:#000}
+.line{height:2px;background:var(--i);margin:0 20px 10px;flex:none}
+.slots{display:flex;gap:8px}.slots .num{width:38px;height:38px;border-radius:50%;font-size:18px;font-weight:600}
+.big{margin:20px 0 0;padding:0 22px;height:54px;background:var(--i);color:var(--b);font-size:21px;font-weight:600}
+.keys{margin:16px 20px 18px;border:2px solid var(--i);display:grid;grid-template-columns:repeat(10,1fr);flex:none}
+.keys button{height:47px;font-size:23px;font-weight:600;box-shadow:inset -1px -1px 0 var(--i)}
+.type{flex:1;padding:14px 20px 0;display:flex;flex-direction:column;justify-content:space-between}.type span{font-size:18px;color:var(--s)}
+.type p{margin:0;min-height:50px;border-bottom:2px solid var(--i);padding-bottom:8px;font-size:26px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;display:flex;align-items:flex-end}.type i{display:inline-block;width:3px;height:28px;background:var(--i);margin-left:3px}
+.talk{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:4px 20px 0;font-size:20px;line-height:1.42}.talk div{display:flex;gap:14px}.talk svg{flex:none;margin-top:4px}.talk p{margin:0;white-space:pre-line}.talk .me{font-size:23px;line-height:1.3;font-weight:600}
+.ask{margin:0 20px 14px;height:44px;border-bottom:2px solid var(--i);display:flex;align-items:center;justify-content:space-between;color:var(--s);font-size:20px;flex:none}
+.map{position:relative;flex:1;overflow:hidden;border-top:2px solid var(--i)}.map img{position:absolute;max-width:none}
+.map .aim{position:absolute;left:268px;top:159px}.map .box{position:absolute;bottom:14px;background:var(--b);padding:6px 8px;font-size:16px;line-height:1;font-weight:600}
+.zoom{position:absolute;right:20px;bottom:14px;display:flex;border:2px solid var(--i);background:var(--b)}.zoom button{width:46px;height:46px;font-size:30px;line-height:1;font-weight:600}.zoom button+button{border-left:2px solid var(--i)}.zoom :disabled{opacity:.35}
+.seg{display:flex;border:2px solid var(--i)}.seg span{width:84px;height:34px;display:grid;place-items:center;font-size:18px;font-weight:600}#dev .on .seg{border-color:var(--b)}#dev .on .seg .on{background:var(--b);color:var(--i)}
+</style>
+<main>
+<div id="frame"><div id="dev" aria-live="polite"></div></div>
+
+<style>
+#pad{max-width:640px;margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button{border:2px solid var(--ink);font-weight:600;display:grid;place-items:center;background:var(--bg)}#pad .hit{background:var(--ink);color:var(--bg)}
+.sh{grid-column:1/-1;display:flex;justify-content:space-between}.sh button{height:44px;width:88px}
+.cross,.abxy{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}.abxy{justify-self:end}
+.cross button svg{width:16px;height:16px}.abxy button{border-radius:50%;margin:1px;font-size:20px}
+.how{max-width:640px;margin:20px auto 0;font-size:15px;color:var(--soft)}
+@media(min-width:700px){.cross,.abxy{grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px)}}
+</style>
+<div id="pad">
+<div class="sh"><button data-k="l">L1</button><button data-k="s">Start</button><button data-k="r">R1</button></div>
+<div class="cross">
+<button data-k="up" aria-label="Up" style="grid-area:1/2"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3L14 12H2Z" fill="currentColor"/></svg></button>
+<button data-k="left" aria-label="Left" style="grid-area:2/1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8L12 2V14Z" fill="currentColor"/></svg></button>
+<button data-k="right" aria-label="Right" style="grid-area:2/3"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8L4 2V14Z" fill="currentColor"/></svg></button>
+<button data-k="down" aria-label="Down" style="grid-area:3/2"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13L2 4H14Z" fill="currentColor"/></svg></button>
+</div>
+<div class="abxy">
+<button data-k="x" style="grid-area:1/2">X</button><button data-k="y" style="grid-area:2/1">Y</button><button data-k="a" style="grid-area:2/3">A</button><button data-k="b" style="grid-area:3/2">B</button>
+</div>
+</div>
+<p class="how">On a computer, use the arrow keys and the letters A, B, X, Y, L, R and S for Start. Nothing here changes a real device. Map data © OpenStreetMap contributors.</p>
+</main>
+<script src="draft.js"></script>
+</body>
+</html>
