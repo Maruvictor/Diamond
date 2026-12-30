@@ -3604,6 +3604,8 @@ fn app_label((path,args): &AppIdentity) -> String {
             Some("neogeo") => args.get(1).map(|id|id.to_string_lossy().into_owned()).unwrap_or_else(||"NeoGeo".to_owned()),
             Some("books") => "Books".to_owned(),
             Some("assistant") => localization::translate("AI chat").to_owned(),
+            Some("web") => localization::translate("Web").to_owned(),
+            Some("maps") => localization::translate("Maps").to_owned(),
             Some("debug-app") => args.get(1).map(|id| {
                 id.to_str().filter(|s| game_install::valid_app_id(s))
                     .and_then(|s| game_install::installed_title(&Path::new(game_install::APPS).join(s)))
@@ -4928,7 +4930,7 @@ fn main() -> io::Result<()> {
                     }
                     continue;
                 }
-                if managed && !media && !matches!(args.first().and_then(|p| p.to_str()), Some("books" | "camera" | "assistant")) {
+                if managed && !media && !matches!(args.first().and_then(|p| p.to_str()), Some("books" | "camera" | "assistant" | "maps" | "web")) {
                     let _=fs::write("/app-gpu-request","1");
                 }
                 while !background.is_empty() && fs::read_to_string("/proc/meminfo").ok()
@@ -6021,14 +6023,14 @@ fn main() -> io::Result<()> {
                                 notice = "VAULT NEEDS THE APPS IMAGE".into();
                             }
                         }
-                        9 | 10 | 11 | 13 => {
+                        9 | 10 | 11 | 13..=15 => {
                             if std::env::var("DIAMOND_MEDIA").as_deref() == Ok("FLASH") {
                                 notice = "INTERNAL APPS OFFLINE".into();
-                            } else if !matches!(home_tiles[home_selected], 11 | 13) && !sd_apps_ready() {
+                            } else if !matches!(home_tiles[home_selected], 11 | 13..=15) && !sd_apps_ready() {
                                 notice = "SD CARD NOT READY".into();
                             } else {
                                 screen.retire_gpu();
-                                launch_pending = Some((PathBuf::from(layout::app_runner()),vec![PathBuf::from(match home_tiles[home_selected] {10=>"neogeo",11=>"books",13=>"assistant",_=>"camera"})]));
+                                launch_pending = Some((PathBuf::from(layout::app_runner()),vec![PathBuf::from(match home_tiles[home_selected] {10=>"neogeo",11=>"books",13=>"assistant",14=>"web",15=>"maps",_=>"camera"})]));
                             }
                         },
                         _ => { settings_open = true; setting_row = 0; },

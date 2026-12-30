@@ -6,22 +6,15 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import font
 
+from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad
 from providers import SERVICES, ChatError, Settings, list_models, stream
 
 STATE = Path("/tmp/assistant-state")
 CARDS = (Path("/tmp/assistant-share"), Path("/tmp/assistant-sd"))
-BG, PANEL, FOCUS = "#0e151f", "#1b2734", "#2f465b"
-INK, MUTED, ACCENT, WARN = "#eef2f6", "#aab8c4", "#7fd4c1", "#ffc66e"
-LAYERS = (("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.?"),
-          ("1234567890", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM;:!"),
-          ("!@#$%^&*()", "-_=+[]{}\\|", "/<>~`\"';:,", "€£¥°•…¿¡§."))
-ACTIONS = ("Shift", "Symbols", "Space", "Delete", "Send")
-KEY = 34
 
 
-class Assistant:
+class Assistant(Pad):
     def __init__(self, root, folder=STATE, cards=CARDS):
         self.win, self.cards = root, cards
         self.settings = Settings(folder)
@@ -30,7 +23,7 @@ class Assistant:
         self.drafts = {name: "" for name in self.names}
         self.mode, self.name = "services", self.names[0]
         self.selected = self.scroll = self.top = 0
-        self.keyboard, self.layer, self.row, self.col = True, 0, 1, 0
+        self.keyboard = True
         self.key_text, self.models = "", []
         self.notice, self.busy, self.job = "", False, 0
         self.results = queue.SimpleQueue()
@@ -43,21 +36,6 @@ class Assistant:
         root.after(80, self.poll)
 
     # Drawing
-
-    @functools.lru_cache(maxsize=16)
-    def face(self, px, bold=False):
-        return font.Font(self.win, family="DejaVu Sans", size=-px, weight="bold" if bold else "normal")
-
-    def text(self, x, y, text, px=15, color=INK, bold=False, width=0, anchor="w"):
-        f = self.face(px, bold)
-        if width and f.measure(text) > width:
-            while text and f.measure(text + "…") > width:
-                text = text[:-1]
-            text += "…"
-        self.canvas.create_text(x, y, text=text, fill=color, anchor=anchor, font=f)
-
-    def fill(self, x, y, w, h, color):
-        self.canvas.create_rectangle(x, y, x + w, y + h, fill=color, outline="")
 
     @functools.lru_cache(maxsize=600)
     def wrap(self, paragraph, width):
@@ -142,6 +120,7 @@ class Assistant:
         self.fill(16, 90, self.w - 32, 44, PANEL)
         self.text(28, 112, shown[-48:] + "▏", 16)
         self.text(24, 160, f"{len(self.key_text)} characters", 13, MUTED)
+        self.final = "Save"
         self.draw_keyboard()
         self.footer("A  Type     X  Delete     Start  Save     B  Cancel")
 
@@ -177,6 +156,7 @@ class Assistant:
         waiting = "Thinking…" if self.busy else ""
         self.text(28, bottom - 22, waiting or draft, 15, MUTED if waiting else INK)
         if self.keyboard:
+            self.final = "Send"
             self.draw_keyboard()
             hint = "A  Type    X  Delete    Y  Space    Start  Send    L1/R1  Scroll    B  Hide"
         elif self.busy:
@@ -184,23 +164,6 @@ class Assistant:
         else:
             hint = "A  Write    Up/Down  Scroll    X  New chat    Y  Model    B  Back"
         self.footer(hint)
-
-    def keyboard_height(self):
-        return KEY * 5
-
-    def draw_keyboard(self):
-        y0, step = self.h - 34 - self.keyboard_height(), (self.w - 32) / 10
-        for r, row in enumerate(LAYERS[self.layer]):
-            for c, char in enumerate(row):
-                active = (r, c) == (self.row, self.col)
-                self.fill(16 + c * step, y0 + r * KEY, step - 3, KEY - 3, ACCENT if active else PANEL)
-                self.text(16 + (c + .5) * step - 1, y0 + (r + .5) * KEY - 1, char, 16, BG if active else INK, active, anchor="center")
-        for i, label in enumerate(ACTIONS):
-            active = self.row == 4 and self.col // 2 == i
-            lit = (i == 0 and self.layer == 1) or (i == 1 and self.layer == 2)
-            label = "Save" if self.mode == "typing" and i == 4 else label
-            self.fill(16 + i * 2 * step, y0 + 4 * KEY, 2 * step - 3, KEY - 3, ACCENT if active else FOCUS if lit else PANEL)
-            self.text(16 + (2 * i + 1) * step - 1, y0 + 4.5 * KEY - 1, label, 14, BG if active else INK, active, anchor="center")
 
     # Input
 
@@ -247,34 +210,14 @@ class Assistant:
         self.draw()
 
     def write(self, key, char):
-        if key in ("Up", "Down"):
-            self.row = (self.row + (1 if key == "Down" else -1)) % 5
-        elif key in ("Left", "Right"):
-            step = 2 if self.row == 4 else 1
-            self.col = (self.col + (step if key == "Right" else -step)) % 10
-        elif key == "Prior":
-            self.scroll += self.page if self.mode == "chat" else 0
-        elif key == "Next":
-            self.scroll -= self.page if self.mode == "chat" else 0
-        elif key in ("F4", "Return", "KP_Enter"):
+        if key in ("Prior", "Next"):
+            self.scroll += (self.page if key == "Prior" else -self.page) if self.mode == "chat" else 0
+            return
+        typed = self.pad_key(key)
+        if typed == "send":
             self.submit()
-        elif key == "F2":
-            self.insert(" ")
-        elif key in ("F3", "BackSpace"):
-            self.insert(None)
-        elif key == "F1":
-            if self.row < 4:
-                self.insert(LAYERS[self.layer][self.row][self.col])
-                if self.layer == 1 and self.mode == "chat":
-                    self.layer = 0
-            else:
-                action = self.col // 2
-                if action < 2:
-                    self.layer = 0 if self.layer == action + 1 else action + 1
-                elif action == 4:
-                    self.submit()
-                else:
-                    self.insert(" " if action == 2 else None)
+        elif typed:
+            self.insert(None if typed == "delete" else typed)
         elif char and char.isprintable():
             self.insert(char)
 

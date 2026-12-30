@@ -47,7 +47,7 @@
 #include "../../common/xbox-credentials.h"
 #include "../../common/neogeo.h"
 #include "../../common/books.h"
-#include "../../common/assistant.h"
+#include "../../common/pad-apps.h"
 #include "../../common/x11-window.h"
 #include "../../common/app-keyboard.h"
 static struct diamond_ime ime;
@@ -69,7 +69,7 @@ static bool notification_changed;
 static bool notification_ack_pending;
 #include "media-controls.h"
 static int media_focus=PLAY_PAUSE;
-static bool books, assistant, unified;
+static bool books, assistant, maps, web, pad_app, unified;
 static int windows_lease = -1; /* Held until this supervisor exits. */
 static bool dashboard_controls;
 static bool music_controls, media_paused;
@@ -364,6 +364,7 @@ static int bind_app_inbox(const char *name) {
 static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool virtua, bool camera, bool neogeo, bool debug_app, int library_fd, int windows_fd, int *media_fd, const char *media_path, const char *selected_path, bool stream, int apk_fd, const char *guest_source) {
     if (unshare(CLONE_NEWNS|CLONE_NEWIPC)<0 ||
         mount(NULL,"/",NULL,MS_REC | (browser ? MS_SLAVE : MS_PRIVATE),NULL)<0) return -1;
+    if (web && bind_path(ROOT,ROOT,MS_REC)<0) return -1;
     if (browser) {
         char profile[128];
         snprintf(profile,sizeof profile,ROOT "%s/diamond-profile",browser_dir);
@@ -398,10 +399,16 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
         books_volume("/run/diamond-userdata/diamond", ROOT "/tmp/books-state", true, true);
     }
     if (assistant) {
-        assistant_card(ROOT "/tmp/assistant-sd", ROOT "/tmp/diamond-sd-mount");
-        assistant_volume("/share", "ai", ROOT "/tmp/assistant-share", false);
-        assistant_volume("/run/diamond-userdata/diamond", "assistant-state", ROOT "/tmp/assistant-state", true);
+        app_card("ai", ROOT "/tmp/assistant-sd", ROOT "/tmp/diamond-sd-mount");
+        app_volume("/share", "ai", ROOT "/tmp/assistant-share", false);
+        app_volume("/run/diamond-userdata/diamond", "assistant-state", ROOT "/tmp/assistant-state", true);
     }
+    if (maps) {
+        app_card("maps", ROOT "/tmp/maps-sd", ROOT "/tmp/diamond-sd-mount");
+        app_volume("/share", "maps", ROOT "/tmp/maps-share", false);
+        app_volume("/run/diamond-userdata/diamond", "maps-state", ROOT "/tmp/maps-state", true);
+    }
+    if (web) app_volume("/run/diamond-userdata/diamond", "browser-state", ROOT "/tmp/browser-state", true);
     if (neogeo && !diamond_bind_sd_environment(ROOT "/tmp/diamond-neogeo",
             ROOT "/tmp/diamond-sd-mount", 65534, "NeoGeo"))
         setenv("DIAMOND_NEOGEO_SD", "1", 1);
@@ -555,7 +562,7 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
             if (bind_path(DEBUG_FILES, exchange, 0) ||
                 mount(NULL, exchange, NULL, MS_BIND|MS_REMOUNT|MS_NOSUID|MS_NODEV|MS_NOEXEC, NULL)) return -1;
         }
-    } else if (!browser && !xbox && !android && !box86 && !virtua && !camera && !neogeo && !books && !assistant) {
+    } else if (!browser && !xbox && !android && !box86 && !virtua && !camera && !neogeo && !books && !pad_app && !web) {
         const char *player = "/opt/diamond/bin/music-player";
         if (!access(player, X_OK)) {
             const char *target = ROOT "/tmp/diamond-music";
@@ -605,7 +612,11 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
     int dns = prepare_resolver(etc, ROOT "/tmp/resolv.conf", ROOT "/etc/resolv.conf");
     if (etc >= 0) close(etc);
     if (dns < 0) { perror("App resolver"); return -1; }
-    if (chroot(ROOT)<0 || chdir(browser ? browser_dir : (debug_app || xbox || android || box86 || virtua || camera || neogeo || books || assistant) ? "/tmp/home" : "/share")<0) return -1;
+    // A process inside a chroot cannot create the user namespace that WebKit
+    // needs to isolate pages. Make the runtime the real root of this mount
+    // namespace, so the browser never has to run without its page sandbox.
+    if (web && (chdir(ROOT)<0 || mount(".","/",NULL,MS_MOVE,NULL)<0)) return -1;
+    if (chroot(web ? "." : ROOT)<0 || chdir(browser ? browser_dir : (debug_app || xbox || android || box86 || virtua || camera || neogeo || books || pad_app || web) ? "/tmp/home" : "/share")<0) return -1;
     setenv("HOME","/tmp/home",1); setenv("TMPDIR","/tmp",1);
     setenv("LANG","C",1); setenv("LC_ALL","C",1);
     setenv("PATH","/usr/bin:/bin",1);
@@ -896,7 +907,7 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
             event.type = EV_KEY;
             event.value = 1;
         }
-        if ((pointer || selecting || assistant) && event.type == EV_ABS && inputs[i].pad) {
+        if ((pointer || selecting || pad_app) && event.type == EV_ABS && inputs[i].pad) {
             if (event.code == ABS_X) inputs[i].x = stick_value(&inputs[i].axes[0], event.value);
             if (event.code == ABS_Y) inputs[i].y = stick_value(&inputs[i].axes[1], event.value);
             continue;
@@ -947,15 +958,23 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
               case BTN_TR:if (books) ks=XK_plus;break;
             }
             // Keep pad buttons apart from typing on a USB keyboard.
-            if (assistant) switch (event.code) {
+            if (pad_app) switch (event.code) {
               case BTN_SOUTH:case KEY_ENTER:ks=XK_F1;break;
               case BTN_WEST:ks=XK_F2;break; case BTN_NORTH:ks=XK_F3;break;
               case BTN_START:ks=XK_F4;break;
               case BTN_TL:ks=XK_Prior;break; case BTN_TR:ks=XK_Next;break;
             }
-            bool repeat = (selecting || assistant) && event.value == 2 && (ks==XK_Up || ks==XK_Down || ks==XK_Left || ks==XK_Right || (assistant && ks==XK_F3));
+            bool repeat = (selecting || pad_app) && event.value == 2 && (ks==XK_Up || ks==XK_Down || ks==XK_Left || ks==XK_Right || (pad_app && ks==XK_F3));
             if (ks!=NoSymbol && (event.value==1 || repeat)) tap(display,ks);
         } else if(pointer) {
+            if (web) {
+                KeySym shortcut = event.code == BTN_NORTH ? XK_F3 : event.code == BTN_WEST ? XK_F2 :
+                                  event.code == BTN_TL ? XK_Prior : event.code == BTN_TR ? XK_Next : NoSymbol;
+                if (shortcut != NoSymbol) {
+                    if (event.value == 1) tap(display, shortcut);
+                    continue;
+                }
+            }
             if (android_pointer && (event.code == BTN_EAST || event.code == KEY_BACK || event.code == KEY_ESC)) {
                 if (event.value == 1) tap(display, XK_Escape);
                 continue;
@@ -1008,10 +1027,10 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
             }
         }
     }
-    if ((pointer || selecting || assistant) && !keyboards_only && !captured) {
+    if ((pointer || selecting || pad_app) && !keyboards_only && !captured) {
         int dx = 0, dy = 0;
         for (unsigned i = 0; i < count; i++) if (inputs[i].pad) {
-            if (selecting || assistant) {
+            if (selecting || pad_app) {
                 KeySym direction = selection_step(&inputs[i], now);
                 if (direction != NoSymbol) tap(display, direction);
             } else {
@@ -1671,15 +1690,18 @@ int main(int argc,char **argv) {
     bool neogeo = (argc == 2 || (argc == 3 && neogeo_slug(argv[2]))) && !strcmp(argv[1], "neogeo");
     books = argc == 2 && !strcmp(argv[1], "books");
     assistant = argc == 2 && !strcmp(argv[1], "assistant");
-    dashboard_controls = camera || neogeo || books || assistant;
-    bool compat=android||box86||virtua;
-    const char *guest=compat ? getenv("DIAMOND_LAUNCH_ENTRY") : NULL;
+    maps = argc == 2 && !strcmp(argv[1], "maps");
+    pad_app = assistant || maps;
+    web = argc == 2 && !strcmp(argv[1], "web");
+    dashboard_controls = camera || neogeo || books || pad_app;
+    bool compat=android||box86||virtua||web;
+    const char *guest=compat && !web ? getenv("DIAMOND_LAUNCH_ENTRY") : NULL;
     if (guest && (!*guest || strlen(guest)>=PATH_MAX || strpbrk(guest,"\r\n") ||
         (android && (guest[0]=='-' || strchr(guest,'/'))))) return 2;
     unified=virtua && !guest && !access(ROOT DIAMOND_COLLECTION_MODULE,R_OK);
     bool debug_app = argc >= 3 && argc <= 35 && !strcmp(argv[1], "debug-app") && app_name(argv[2]);
     bool library_game = argc==4 && !strcmp(argv[1],"library-game");
-    if ((compat || camera || neogeo || debug_app || library_game) &&
+    if (((compat && !web) || camera || neogeo || debug_app || library_game) &&
         !access("/usb/diamond-apps.marker", F_OK) &&
         (access("/run/diamond-sd-ready", F_OK) || !access("/storage-cancel", F_OK) ||
          !access("/run/diamond-sd-initialize", F_OK) || !access("/run/diamond-sd-erase-percent", F_OK))) {
@@ -1742,7 +1764,7 @@ int main(int argc,char **argv) {
     int media_fd = -1;
     const char *stream=NULL;
     char snapshot[PATH_MAX] = "";
-    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !assistant) {
+    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !pad_app) {
         if ((argc != 3 && argc != 4) || strcmp(argv[1],"media") ||
             (strncmp(argv[2],"/share/media/",13) && strncmp(argv[2],"/share/downloads/",17) &&
              (argc != 4 || strncmp(argv[2],"/storage/",9)))) return 2;
@@ -1802,7 +1824,7 @@ int main(int argc,char **argv) {
     if(notification_fd<0){perror("Notification overlay");return 1;}
     host_devices=open("/dev",O_RDONLY|O_DIRECTORY|O_CLOEXEC);
     bool gamepad_only=(debug_app && !debug_apk && !debug_windows) || xbox;
-    if (gamepad_only || (compat && !unified)) {
+    if (gamepad_only || (compat && !unified && !web)) {
         int check=host_devices<0?-1:openat(host_devices,"uinput",O_RDWR|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);
         if(check>=0) {
             close(check);
@@ -1815,7 +1837,7 @@ int main(int argc,char **argv) {
     }
     char notification_ready[48];int ready_length=snprintf(notification_ready,sizeof notification_ready,"N%ld\n",(long)getpid());
     (void)send(STDIN_FILENO,notification_ready,(size_t)ready_length,MSG_NOSIGNAL);
-    ime.android = android || debug_apk || unified;
+    ime.android = android || debug_apk || unified || web;
     ime.windows = (box86 && guest) || debug_windows;
     if (browser || ime.android || ime.windows) {
         if ((mkdir("/run",0755)<0 && errno!=EEXIST) ||
@@ -1828,11 +1850,11 @@ int main(int argc,char **argv) {
     struct InputDevice inputs[32];
     int input_directory = open("/dev/input", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     int input_watch = input_directory >= 0 ? watch_inputs("/dev/input") : -1;
-    int resolver_directory = (browser || xbox || compat || assistant) ? open("/etc",O_RDONLY|O_DIRECTORY|O_CLOEXEC) : -1;
+    int resolver_directory = (browser || xbox || compat || pad_app) ? open("/etc",O_RDONLY|O_DIRECTORY|O_CLOEXEC) : -1;
     int windows_apps = (box86 || unified) && !debug_app && !guest ? view_directory(AT_FDCWD,DEBUG_APPS) : -1;
     fcntl(STDIN_FILENO,F_SETFL,O_NONBLOCK);
     fcntl(STDIN_FILENO,F_SETFD,FD_CLOEXEC);
-    diamond_prefetch_display(ROOT, android || box86 || virtua || camera || books || assistant, android || (box86 && !guest) || virtua);
+    diamond_prefetch_display(ROOT, android || box86 || virtua || camera || books || pad_app, android || (box86 && !guest) || virtua);
     if ((android && guest) || debug_apk) diamond_prefetch_android(ROOT);
     if (browser || xbox) {
         prefetch_startup(browser ? ROOT "/opt/firefox/libxul.so" : ROOT "/usr/bin/openxcloud", 4 << 20);
@@ -1899,8 +1921,8 @@ int main(int argc,char **argv) {
     if(server==0) { stop_with_parent(runner);
         const char *ext = argc > 2 ? strrchr(argv[2],'.') : NULL;
         // The compatibility launchers share their server with 3D guests.
-        bool glx = !unified && (compat || xbox || debug_app ||
-            (!camera && !books && !assistant && *render_node && (browser || !ext || strcasecmp(ext,".mp3"))));
+        bool glx = !unified && ((compat && !web) || xbox || debug_app ||
+            (!camera && !books && !pad_app && *render_node && (browser || !ext || strcasecmp(ext,".mp3"))));
         // The shared XWD otherwise contains a persistent server-side cursor,
         // even in gamepad-only apps. Composite one arrow on active input.
         execl("/usr/bin/Xvfb","Xvfb",display_name,"-screen","0",resolution,"-fbdir","/tmp/scanout","-nocursor","-nolisten","tcp","-ac","-noreset",glx ? "+extension" : "-extension","GLX",(char*)NULL);
@@ -1930,7 +1952,7 @@ int main(int argc,char **argv) {
     Window root=DefaultRootWindow(display);
     struct browser_wm wm={0};
     const bool windows_session = (box86 && guest) || debug_windows;
-    if (browser || xbox || compat || debug_windows || camera || neogeo || books || assistant) wm=start_browser_wm(display,root);
+    if (browser || xbox || compat || debug_windows || camera || neogeo || books || pad_app) wm=start_browser_wm(display,root);
     if (android && (guest || debug_apk)) wm.change_state=XInternAtom(display,"WM_CHANGE_STATE",False);
     int event_base, damage_error;
     Damage damage = None;
@@ -1951,7 +1973,7 @@ int main(int argc,char **argv) {
             overlay=NULL;
         }
     }
-    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !assistant) {
+    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !pad_app) {
         const char *extension = strrchr(argv[2],'.');
         music_controls = extension && !strcasecmp(extension,".mp3") && !access("/tmp/diamond-music",X_OK);
         controls_until = monotonic_ms() + 4000;
@@ -1962,7 +1984,7 @@ int main(int argc,char **argv) {
     bool video_active=false;
     struct video_scanout *video=MAP_FAILED;
     size_t video_bytes=(size_t)var.xres*var.yres*4;
-    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !assistant && !music_controls && overlay && overlay->bytes_per_line==(int)var.xres*4) {
+    if (!browser && !xbox && !compat && !debug_app && !camera && !neogeo && !books && !pad_app && !music_controls && overlay && overlay->bytes_per_line==(int)var.xres*4) {
         video_fd=memfd_create("diamond-video-scanout",MFD_CLOEXEC|MFD_ALLOW_SEALING);
         size_t bytes=video_mapping_size(var.xres,var.yres);
         if (video_fd>=0 && !ftruncate(video_fd,(off_t)bytes) &&
@@ -1981,7 +2003,7 @@ int main(int argc,char **argv) {
             close(marker);
         }
     }
-    const bool launcher = compat && !debug_app && !guest;
+    const bool launcher = compat && !web && !debug_app && !guest;
     const bool task_launcher = launcher && (unified || android || box86);
     int input_control[2] = {-1, -1};
     if (launcher && pipe2(input_control, O_NONBLOCK | O_CLOEXEC) < 0) {
@@ -2094,10 +2116,15 @@ int main(int argc,char **argv) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             setenv("LANG","C.UTF-8",1);
             execl("/usr/bin/python3","python3","-B","/opt/diamond/books/reader.py",(char*)NULL);
-        } else if(assistant) {
+        } else if(pad_app) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             setenv("LANG","C.UTF-8",1);setenv("LC_ALL","C.UTF-8",1);
-            execl("/usr/bin/python3","python3","-B","/opt/diamond/assistant/assistant.py",(char*)NULL);
+            execl("/usr/bin/python3","python3","-B",assistant ? "/opt/diamond/assistant/assistant.py" : "/opt/diamond/maps/maps.py",(char*)NULL);
+        } else if(web) {
+            if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
+            setenv("LANG","C.UTF-8",1);setenv("LC_ALL","C.UTF-8",1);
+            setenv("GDK_BACKEND","x11",1);setenv("GSK_RENDERER","cairo",1);
+            execl("/usr/bin/dbus-run-session","dbus-run-session","--","/usr/bin/python3","-B","/opt/diamond/browser/browser.py",(char*)NULL);
         } else if(neogeo) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             if (*render_node) (void)configure_app_gl();
@@ -2375,7 +2402,7 @@ int main(int argc,char **argv) {
         uint64_t input_time = monotonic_ms();
         if (!pointer_mode || notification_captured) pointer.until = 0;
         send_input(display,inputs,count,notification_captured,pointer_mode ? &pointer : NULL,
-                   selecting,gamepad_only || keyboard_open,android || debug_apk,
+                   selecting,gamepad_only || keyboard_open,android || debug_apk || web,
                    var.xres,var.yres,dt,input_time);
         if ((windows_apps>=0 || task_launcher) && launcher_buttons>=0) {
             char request[PATH_MAX+2], id[65], extra;
@@ -2395,7 +2422,7 @@ int main(int argc,char **argv) {
                 (void)send(launcher_buttons,ok ? "K" : "E",1,MSG_NOSIGNAL);
             }
         }
-        bool show_buttons = !debug_app && !xbox && !compat && !browser && !camera && !neogeo && !books && !assistant && !music_controls && (media_paused || monotonic_ms() < controls_until);
+        bool show_buttons = !debug_app && !xbox && !compat && !browser && !camera && !neogeo && !books && !pad_app && !music_controls && (media_paused || monotonic_ms() < controls_until);
         bool active_overlay=show_buttons || keyboard_open || notification_pixels || monotonic_ms()<volume_until;
         if(notification_changed || notification_ack_pending){redraw=true;notification_changed=false;}
         bool cursor_visible = input_time < pointer.until;

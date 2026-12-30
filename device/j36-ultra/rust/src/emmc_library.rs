@@ -416,7 +416,7 @@ impl Library {
                 Some("gid=65534,dmask=0002,fmask=0002,utf8=1"),
             )?;
         }
-        for dir in ["games", "media", "books", "ai", "downloads"] {
+        for dir in ["games", "media", "books", "ai", "maps", "downloads"] {
             fs::create_dir_all(Path::new("/share").join(dir))?;
         }
         if mounted_source(BROWSER_DOWNLOADS).is_none() {

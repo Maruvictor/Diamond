@@ -133,6 +133,35 @@ pub(super) fn chat(m: &mut Model) {
     }
 }
 
+pub(super) fn web(m: &mut Model) {
+    // A globe with raised lines of longitude and latitude.
+    m.surface(24,12,|u,v| {
+        let ((s,c),(t,b))=((TAU*u).sin_cos(),(PI*v).sin_cos());
+        let normal=[t*c,b,t*s];
+        Vertex {position:normal.map(|n|n*11.2),normal,color:0x2b6f9e}
+    });
+    for i in 0..2 {
+        let (s,c)=(i as f32*PI/2.).sin_cos();
+        m.tube(24,WHITE,0.42,move |t| {let (a,b)=(TAU*t).sin_cos();[11.4*a*c,11.4*b,11.4*a*s]});
+    }
+    m.tube(24,WHITE,0.42,|t| {let (a,b)=(TAU*t).sin_cos();[11.4*a,0.,11.4*b]});
+}
+
+pub(super) fn maps(m: &mut Model) {
+    // A three-panel folded map with a raised route and a place marker.
+    let paper=[0x9a9276,0xf6efd8,0xe6dcbc];
+    for (x,color) in [(-8.2,paper),(0.,[0x5f8a58,0xc4dfa9,0xa5c98a]),(8.2,paper)] {
+        panel(m,[x,1.6,0.],[3.95,9.4,0.7],0.35,color);
+    }
+    for (x,y) in [(-9.,6.),(-6.4,4.4),(-3.,5.2),(0.4,7.2),(3.6,5.)] {
+        panel(m,[x,y,0.95],[1.05,0.42,0.25],0.2,[0x8f3a2a,0xe77a5c,0xc9573c]);
+    }
+    let red=[0x8f2f22,0xe0533d,0xc9402d];
+    panel(m,[6.2,-4.6,2.2],[4.4,4.4,1.],4.2,red);
+    slab(m,&[[0.,4.6],[-3.2,-2.4],[3.2,-2.4]],[6.2,0.8,2.1],0.9,0.25,red);
+    panel(m,[6.2,-4.6,3.4],[1.8,1.8,0.3],1.7,[STEEL,BRIGHT,WHITE]);
+}
+
 pub(super) fn neogeo(m: &mut Model) {
     // Only the rim needs geometry. The face uses the app's launcher texture.
     disc(m, [0.,0.,0.], 64, &[

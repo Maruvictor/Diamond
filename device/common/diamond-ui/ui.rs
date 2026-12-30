@@ -4081,9 +4081,9 @@ mod tests {
                 }
                 assert!(!app.hits.iter().any(|hit|hit.action==Action::Power&&hit.rect.y<TITLE_HEIGHT),"no topbar Power button");
                 if page==Page::Home {
-                    assert_eq!(TILE_COUNT,14);
+                    assert_eq!(TILE_COUNT,13);
                     assert_eq!(&app.tiles()[..2], &[0,10]);
-                    assert_eq!(view::HOME_LABELS,["Virtua","MEDIA","STORAGE","SETTINGS","Xbox","Alice","Phone","Android","Windows","CAMERA","NeoGeo","Books","Vault","AI chat"]);
+                    assert_eq!(view::HOME_LABELS,["Virtua","MEDIA","STORAGE","SETTINGS","Xbox","Alice","Phone","Android","Windows","CAMERA","NeoGeo","Books","Vault"]);
                     assert!(!app.hits.iter().any(|hit|hit.action==Action::Open));
                 }else if page!=Page::Edl {assert!(!app.hits.iter().any(|hit|hit.action==Action::Back),"{page:?}: Back is a gesture");}
                 if page==Page::Power {
