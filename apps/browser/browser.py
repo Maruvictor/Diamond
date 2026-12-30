@@ -13,6 +13,8 @@ from urllib.parse import quote, urlsplit
 STATE = Path("/tmp/browser-state")
 KEYBOARD = Path("/tmp/diamond-ime-request")
 SEARCH = "https://lite.duckduckgo.com/lite/?q="
+LIBRARY = Path("/opt/diamond/boardgames/index.html")
+GAMES = "boardgames://library/"
 SCHEMES = ("http", "https", "about", "data", "blob")
 START = [["Wikipedia", "https://en.m.wikipedia.org/"], ["OpenStreetMap", "https://www.openstreetmap.org/"],
          ["Project Gutenberg", "https://www.gutenberg.org/"], ["DuckDuckGo", "https://lite.duckduckgo.com/lite/"]]
@@ -44,6 +46,11 @@ def address(text):
 
 def allowed(uri):
     return uri.split(":", 1)[0].lower() in SCHEMES
+
+
+def in_game(uri):
+    """The library uses #map and #boards for its lists and #name for a game."""
+    return uri.startswith(GAMES) and uri.partition("#")[2] not in ("", "map", "boards")
 
 
 class Settings:
@@ -92,12 +99,12 @@ def ask_keyboard(kind, path=KEYBOARD):
         pass
 
 
-def main(state=STATE, ready=None):
+def main(state=STATE, ready=None, library=None):
     import gi
     gi.require_version("Gdk", "4.0")
     gi.require_version("Gtk", "4.0")
     gi.require_version("WebKit", "6.0")
-    from gi.repository import Gdk, GLib, Gtk, WebKit
+    from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
 
     settings = Settings(state)
     # Keep the cache in memory-backed storage. Sign-ins stay in private storage.
@@ -108,6 +115,16 @@ def main(state=STATE, ready=None):
     limits.set_memory_limit(380)
     context = WebKit.WebContext(memory_pressure_settings=limits)
     context.set_cache_model(WebKit.CacheModel.DOCUMENT_VIEWER)
+    if library:
+        # Local pages come from the read-only image and keep their preferences.
+        context.get_security_manager().register_uri_scheme_as_secure("boardgames")
+
+        def serve(request):
+            if request.get_uri().split("#")[0] != GAMES:
+                return request.finish_error(GLib.Error("Not found"))
+            data = GLib.Bytes.new(library.read_bytes())
+            request.finish(Gio.MemoryInputStream.new_from_bytes(data), data.get_size(), "text/html; charset=utf-8")
+        context.register_uri_scheme("boardgames", serve)
     content = WebKit.UserContentManager()
     content.register_script_message_handler("field", "diamond")
     content.add_script(WebKit.UserScript.new_for_world(FOCUS, WebKit.UserContentInjectedFrames.ALL_FRAMES,
@@ -120,7 +137,7 @@ def main(state=STATE, ready=None):
                           vexpand=True, hexpand=True)
     view.set_zoom_level(settings.zoom)
 
-    window = Gtk.Window(title="Web")
+    window = Gtk.Window(title="Board games" if library else "Web")
     window.set_decorated(False)
     screen = Gdk.Display.get_default().get_monitors().get_item(0).get_geometry()
     window.set_default_size(screen.width, screen.height)
@@ -150,12 +167,53 @@ def main(state=STATE, ready=None):
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     for widget in (bar, progress, stack, hint):
         column.append(widget)
+    bar.set_visible(not library)
+    progress.set_visible(not library)
     window.set_child(column)
     hint.set_text(guide)
 
+    def describe():
+        uri = view.get_uri() or ""
+        hint.set_text(guide if not library else
+                      "Stick  Pointer    A  Choose    Pad  Scroll    X  Undo    Y  Full screen    B  Back" if in_game(uri) else
+                      "Stick  Pointer    A  Open    Pad  Scroll    X  Search    Y  Map or boards    B  Close" if uri.startswith(GAMES) else
+                      "Stick  Pointer    A  Click    Pad  Scroll    B  Back to the games")
+
+    def run(script):
+        view.evaluate_javascript(script, -1, None, None, None, None)
+
+    def games_key(key):
+        """Shortcuts for the library."""
+        uri = view.get_uri() or ""
+        local, playing = uri.startswith(GAMES), in_game(uri)
+        if key == Gdk.KEY_Escape:
+            ask_keyboard("H")
+            if playing:
+                # WebKit returns keys that a page ignores, so a forwarded Escape
+                # could arrive here twice and also close the list.
+                run("Play.isFull() ? Play.closeFull() : document.getElementById('back').click()")
+            elif local:
+                window.close()
+            elif view.can_go_back():
+                view.go_back()
+            else:
+                home()
+        elif local and key == Gdk.KEY_F2:
+            run("""(f => f && !f.hidden ? f.click() : document.getElementById('closef')?.click())(document.getElementById('fullb'))""" if playing else
+                "location.hash = document.getElementById('tmap').getAttribute('aria-pressed') === 'true' || location.hash === '#map' ? 'boards' : 'map'")
+        elif local and key == Gdk.KEY_F3:
+            if playing:
+                run("(b => b && !b.disabled && b.click())(document.getElementById('undo'))")
+            else:
+                view.grab_focus()
+                run("scrollTo(0, 0); document.getElementById('q').focus()")
+        else:
+            return False
+        return True
+
     def note(text):
         hint.set_text(text)
-        GLib.timeout_add_seconds(5, lambda: hint.set_text(guide) and False)
+        GLib.timeout_add_seconds(5, lambda: describe() and False)
 
     def page():
         stack.set_visible_child_name("page")
@@ -163,7 +221,10 @@ def main(state=STATE, ready=None):
 
     def home():
         page()
-        view.load_html(start_page(settings), None)
+        if library:
+            view.load_uri(GAMES + "#boards")
+        else:
+            view.load_html(start_page(settings), None)
 
     def go(text):
         ask_keyboard("H")
@@ -241,6 +302,8 @@ def main(state=STATE, ready=None):
         ask_keyboard("T")
 
     def pressed(controller, key, code, modifiers):
+        if library and key in (Gdk.KEY_Escape, Gdk.KEY_F2, Gdk.KEY_F3):
+            return games_key(key)
         action = {Gdk.KEY_Escape: go_back, Gdk.KEY_F3: edit_address, Gdk.KEY_F2: open_menu}.get(key)
         if action:
             action()
@@ -264,6 +327,8 @@ def main(state=STATE, ready=None):
     def moved(*args):
         uri = view.get_uri() or ""
         entry.set_text(uri if uri.startswith("http") else "")
+        if library:
+            describe()
 
     def decide(v, decision, kind):
         if kind == WebKit.PolicyDecisionType.RESPONSE:
@@ -273,7 +338,7 @@ def main(state=STATE, ready=None):
             note("Downloads are not supported yet")
             return True
         request = decision.get_navigation_action().get_request().get_uri()
-        if not allowed(request):
+        if not allowed(request) and not (library and request.split("#")[0] == GAMES):
             decision.ignore()
             return True
         if kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
@@ -321,4 +386,4 @@ if __name__ == "__main__":
     # WebKit's own page sandbox stays on. It refuses to start pages without it.
     if os.environ.pop("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", None):
         print("Web: ignoring a request to turn the page sandbox off", file=sys.stderr)
-    main()
+    main(library=LIBRARY if sys.argv[1:] == ["--board-games"] else None)

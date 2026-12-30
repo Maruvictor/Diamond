@@ -869,6 +869,9 @@ def build_application_runtime(stage, *, cross_compile="arm-linux-gnueabihf-", jo
         for source in ("maps/maps.py", "maps/tiles.py", "assistant/padkeys.py"):
             shutil.copyfile(REPO / "apps" / source, maps / Path(source).name)
         shutil.copyfile(REPO / "apps/browser/browser.py", browser / "browser.py")
+        boardgames = root / "opt/diamond/boardgames"
+        boardgames.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / "apps/boardgames/index.html", boardgames / "index.html")
         camera = root / "opt/diamond/bin/diamond-camera.py"
         camera.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE.parent / "common/diamond-camera.py", camera)
@@ -891,7 +894,7 @@ def build_application_runtime(stage, *, cross_compile="arm-linux-gnueabihf-", jo
               "display": "private Xvfb/XTest; dashboard composites XWD below its landscape title bar",
               "rendering": "Private Xvfb with EGL/VirtualGL on a verified render node and X11 fallback.",
               "vault_sha256": sha256(final / "usr/bin/diamond-vault"),
-              "applications": ["Vault", "Books", "AI chat", "Web", "Maps", "NeoGeo", "openxcloud", "Diamond Music", "Diamond Video", "FFplay fallback", "native ARMhf games", "Phone", "Wi-Fi", "Alice (SMS)", "Camera", "Android Apps (ATL/ART ARMhf)",
+              "applications": ["Vault", "Books", "AI chat", "Web", "Maps", "Board games", "NeoGeo", "openxcloud", "Diamond Music", "Diamond Video", "FFplay fallback", "native ARMhf games", "Phone", "Wi-Fi", "Alice (SMS)", "Camera", "Android Apps (ATL/ART ARMhf)",
                                *(["Windows (WoW64)" if arm64 else "Windows (Wine32)"] if windows else []),
                                "Box64 Apps (Linux i386 and x86-64)" if arm64 else "Box86 Apps (Linux i386)"],
               f"{profile.name}_payload_sha256": sha256(final / "usr/bin" / profile.name),

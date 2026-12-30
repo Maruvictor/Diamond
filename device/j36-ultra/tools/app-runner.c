@@ -69,7 +69,7 @@ static bool notification_changed;
 static bool notification_ack_pending;
 #include "media-controls.h"
 static int media_focus=PLAY_PAUSE;
-static bool books, assistant, maps, web, pad_app, unified;
+static bool books, assistant, maps, web, board_games, pad_app, unified;
 static int windows_lease = -1; /* Held until this supervisor exits. */
 static bool dashboard_controls;
 static bool music_controls, media_paused;
@@ -408,7 +408,7 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
         app_volume("/share", "maps", ROOT "/tmp/maps-share", false);
         app_volume("/run/diamond-userdata/diamond", "maps-state", ROOT "/tmp/maps-state", true);
     }
-    if (web) app_volume("/run/diamond-userdata/diamond", "browser-state", ROOT "/tmp/browser-state", true);
+    if (web) app_volume("/run/diamond-userdata/diamond", board_games ? "board-games-state" : "browser-state", ROOT "/tmp/browser-state", true);
     if (neogeo && !diamond_bind_sd_environment(ROOT "/tmp/diamond-neogeo",
             ROOT "/tmp/diamond-sd-mount", 65534, "NeoGeo"))
         setenv("DIAMOND_NEOGEO_SD", "1", 1);
@@ -1692,7 +1692,8 @@ int main(int argc,char **argv) {
     assistant = argc == 2 && !strcmp(argv[1], "assistant");
     maps = argc == 2 && !strcmp(argv[1], "maps");
     pad_app = assistant || maps;
-    web = argc == 2 && !strcmp(argv[1], "web");
+    board_games = argc == 2 && !strcmp(argv[1], "board-games");
+    web = board_games || (argc == 2 && !strcmp(argv[1], "web"));
     dashboard_controls = camera || neogeo || books || pad_app;
     bool compat=android||box86||virtua||web;
     const char *guest=compat && !web ? getenv("DIAMOND_LAUNCH_ENTRY") : NULL;
@@ -2124,7 +2125,8 @@ int main(int argc,char **argv) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             setenv("LANG","C.UTF-8",1);setenv("LC_ALL","C.UTF-8",1);
             setenv("GDK_BACKEND","x11",1);setenv("GSK_RENDERER","cairo",1);
-            execl("/usr/bin/dbus-run-session","dbus-run-session","--","/usr/bin/python3","-B","/opt/diamond/browser/browser.py",(char*)NULL);
+            execl("/usr/bin/dbus-run-session","dbus-run-session","--","/usr/bin/python3","-B","/opt/diamond/browser/browser.py",
+                  board_games ? "--board-games" : NULL,(char*)NULL);
         } else if(neogeo) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             if (*render_node) (void)configure_app_gl();

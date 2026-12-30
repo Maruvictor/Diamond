@@ -731,7 +731,7 @@ def source_archive(path, args, client_dir=None):
         selections.append(REPO / "apps/vault")
     if "DIAMOND_OTA_CLIENT" in clients:
         selections += [REPO / "apps/openxcloud", REPO / "apps/neogeo", REPO / "apps/books", REPO / "apps/assistant",
-                   REPO / "apps/maps", REPO / "apps/browser",
+                   REPO / "apps/maps", REPO / "apps/browser", REPO / "apps/boardgames",
                    REPO / "apps" / BOX_TARGETS[getattr(args, "architecture", 32)].name, REPO / "apps/apk-starter",
                    REPO / "apps/android_translation_layer", REPO / "apps/art_standalone",
                    REPO / "apps/bionic_translation", REPO / "apps/libopensles-standalone",

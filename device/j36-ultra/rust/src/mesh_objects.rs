@@ -162,6 +162,24 @@ pub(super) fn maps(m: &mut Model) {
     panel(m,[6.2,-4.6,3.4],[1.8,1.8,0.3],1.7,[STEEL,BRIGHT,WHITE]);
 }
 
+pub(super) fn board(m: &mut Model) {
+    // A wooden mill board with black and white pieces.
+    let wood=[0x5a3a20,0xe0b680,0xc8955a];
+    panel(m,[0.,0.,0.],[11.8,11.8,1.3],1.2,wood);
+    let ink=[0x3a2515,0x5a3a20,0x4a2f1a];
+    for half in [8.8_f32,4.6] {
+        for side in [-half,half] {
+            panel(m,[side,0.,1.4],[0.24,half+0.24,0.14],0.1,ink);
+            panel(m,[0.,side,1.4],[half,0.24,0.14],0.1,ink);
+        }
+    }
+    let white=[0xa8a294,0xffffff,0xeae5d8];
+    let black=[0x08090a,0x4a5157,0x1c2125];
+    for (x,y,c) in [(-8.8,-8.8,white),(0.,-8.8,white),(8.8,0.,white),(-4.6,4.6,black),(8.8,8.8,black),(0.,-4.6,black)] {
+        panel(m,[x,y,2.2],[2.2,2.2,0.7],2.1,c);
+    }
+}
+
 pub(super) fn neogeo(m: &mut Model) {
     // Only the rim needs geometry. The face uses the app's launcher texture.
     disc(m, [0.,0.,0.], 64, &[

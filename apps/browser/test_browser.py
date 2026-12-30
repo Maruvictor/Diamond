@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from browser import SEARCH, START, Settings, address, allowed, ask_keyboard, start_page
+from browser import GAMES, SEARCH, START, Settings, address, allowed, ask_keyboard, in_game, start_page
 
 
 class Browser(unittest.TestCase):
@@ -14,6 +14,11 @@ class Browser(unittest.TestCase):
             self.assertTrue(address(text).startswith(SEARCH), text)
         self.assertEqual(address("  "), "")
         self.assertFalse(allowed("file:///etc/passwd") or allowed("ftp://x"))
+        self.assertFalse(allowed(GAMES))
+        self.assertTrue(in_game(GAMES + "#go"))
+        for page in ("", "#map", "#boards"):
+            self.assertFalse(in_game(GAMES + page))
+        self.assertFalse(in_game("https://example.com/#go"))
 
     def test_settings_and_escaping(self):
         with tempfile.TemporaryDirectory() as folder:
