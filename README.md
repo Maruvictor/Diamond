@@ -2,14 +2,46 @@
 
 ![A drawing of a handheld with the Diamond Home screen, above five app screens: Retro games, Board games, AI chat, Web and Maps](docs/images/j36/overview.webp)
 
-Diamond is a lightweight Linux system for handhelds and tablets, made by [Cybertwip](https://github.com/Cybertwip/Diamond). This fork adds five tiles to the Home screen of the **J36 Ultra** (MediaTek MT6592, 1 GB of memory): Retro games, Board games, AI chat, Web and Maps.
+**Work in progress.** This is a hobby project to tinker with the **J36 Ultra** (MediaTek MT6592, 1 GB of memory) and to expand what it can do over time. Expect unfinished parts, changes and rough edges.
+
+[Why this exists](#why-this-exists) · [Where it stands](#where-it-stands) · [The new look](#the-new-look) · [What it can do](#what-it-can-do) · [Install](#install) · [What was tested](#what-was-tested) · [The original project](#the-original-project)
 
 > [!WARNING]
-> **The new tiles have not run on a real J36 yet.** They were tested on ARM Linux in an emulator. Installing Diamond overwrites the stock system and its games. Make the backups in step 1 before you write anything to the device.
+> **The new parts have not run on a real J36 yet.** They were tested on ARM Linux in an emulator. Installing Diamond overwrites the stock system and its games. Make the backups in step 1 before you write anything to the device.
 
-[What it can do](#what-it-can-do) · [Install](#install) · [Set up the tiles](#set-up-the-tiles) · [What was tested](#what-was-tested) · [The original project](#the-original-project)
+## Why this exists
+
+The J36 Ultra comes with retro games, but it is also a small computer with a screen, buttons and Wi-Fi. This fork explores what else it can become: a library of board games, a map that works without a connection, a place for notes, and a pocket device for AI agents.
+
+It builds on [Diamond](https://github.com/Cybertwip/Diamond), a lightweight Linux system for handhelds and tablets by Cybertwip.
+
+## Where it stands
+
+| Part | State | What it is |
+| --- | --- | --- |
+| [Retro games](#retro-games) | Built, not tried on a device | A library and player for 16 systems |
+| [Board games](#board-games) | Built, not tried on a device | 90 traditional games, offline |
+| [Offline maps](#maps) | Built, not tried on a device | Maps of the regions you choose |
+| [AI chat](#ai-chat) | Built, not tried on a device | Claude, Mistral and others, with your own keys |
+| [Web](#web) | Built, not tried on a device | A browser for the stick and buttons |
+| [New look](#the-new-look) | Clickable draft | A simpler interface, inspired by the board games |
+| Agentic support | Planned | An assistant that carries out tasks on the device, not only chats |
+| Obsidian | Planned | Reading and writing the notes in an Obsidian vault |
+| Nintendo 64 and PSP | Idea | Emulators for both, as far as the chip allows |
+
+The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. Planned parts can change.
+
+## The new look
+
+<p align="center"><img src="docs/images/j36/new-look.webp" width="640" alt="An animation of the drafted interface: a Home board with fourteen tiles, the game library, the game menu, a map of Valletta, AI chat, and settings that switch to a dark appearance"></p>
+
+This is a draft of a new interface, inspired by the board game library. It is black and white with one typeface, and the drawings are made of lines and pieces, like the boards. Home shows all 14 tiles at once, and maps keep the colors of OpenStreetMap.
+
+**It is not part of the firmware yet.** To try it, download the [`drafts/new-look` folder](https://github.com/Maruvictor/Diamond/tree/j36-tiles/drafts/new-look) and open `index.html` in a browser. The names, numbers and chat text in it are samples.
 
 ## What it can do
+
+These are the parts that exist today, in Diamond's current look.
 
 <p align="center"><img src="docs/images/j36/home.webp" width="480" alt="The five new tiles turn on the Diamond Home screen"></p>
 
@@ -24,15 +56,15 @@ The library finds games on your card and sorts them by system. It reads the FAT3
 - **Game Boy Advance:** choose an accurate or a fast emulator. If a game does not start in one, the player tries the other and remembers it.
 - **Not included:** games, BIOS files, and emulators for PSP and Nintendo 64.
 
-[Folders, BIOS files and controls](apps/emulators/README.md)
+[Folders, BIOS files and controls](https://github.com/Maruvictor/Diamond/blob/j36-tiles/apps/emulators/README.md)
 
 ### Board games
 
 ![The board list, the world map and a game of Nine Men's Morris](docs/images/j36/board-games.webp)
 
-90 traditional games by [@maru_concepts](https://www.instagram.com/maru_concepts/), offline. Browse by board or on the world map, then learn, play or watch.
+90 traditional games by [@maru_concepts](https://www.instagram.com/maru_concepts/), offline. Browse by board or on the world map. You can play 82 of them on screen, and the other eight come with step-by-step instructions.
 
-[Controls](apps/boardgames/README.md)
+[Controls](https://github.com/Maruvictor/Diamond/blob/j36-tiles/apps/boardgames/README.md)
 
 ### AI chat
 
@@ -40,7 +72,7 @@ The library finds games on your card and sorts them by system. It reads the FAT3
 
 Text chats with Claude, Mistral, ChatGPT, Gemini, Grok, OpenRouter or your own server. You need an API key for each service. A chat subscription usually does not include one.
 
-[Add your keys](apps/assistant/README.md)
+[Add your keys](https://github.com/Maruvictor/Diamond/blob/j36-tiles/apps/assistant/README.md)
 
 ### Web
 
@@ -48,7 +80,7 @@ Text chats with Claude, Mistral, ChatGPT, Gemini, Grok, OpenRouter or your own s
 
 A browser with an on-screen pointer, bookmarks and a keyboard. Pages run in WebKit's sandbox. Heavy pages can run out of memory on this device.
 
-[Controls](apps/browser/README.md)
+[Controls](https://github.com/Maruvictor/Diamond/blob/j36-tiles/apps/browser/README.md)
 
 ### Maps
 
@@ -56,7 +88,7 @@ A browser with an on-screen pointer, bookmarks and a keyboard. Pages run in WebK
 
 Offline maps with place search and saved places. You choose the regions and copy them to the card. There is no GPS position and no route planning.
 
-[Prepare a region](apps/maps/README.md)
+[Prepare a region](https://github.com/Maruvictor/Diamond/blob/j36-tiles/apps/maps/README.md)
 
 ### Already in Diamond
 
@@ -99,9 +131,9 @@ Find the line that ends in `mmcblk0`. The known 4 GB model shows **3817472** blo
 ### 3. Get the files
 
 1. Fork this repository on GitHub, or use this one if it is yours. Keep it public, because the build runs only in public repositories.
-2. Open **Actions**, enable workflows, then choose **Nightly firmware → Run workflow**.
+2. Open **Actions**, enable workflows, then choose **Nightly firmware → Run workflow** and the branch **`j36-tiles`**. A build takes three to four hours.
 3. When it finishes, download three artifacts **from the same run**. GitHub keeps them for one day.
-4. Clone your repository and unpack the artifacts into it:
+4. Clone your repository, switch to the `j36-tiles` branch and unpack the artifacts into it:
 
 | Artifact | Folder in the project |
 | --- | --- |
@@ -171,9 +203,9 @@ Delete `keys.txt` after AI chat confirms that it copied the keys. Never put real
 | Game player | Memory checkers on five emulators, with damaged save files | No errors |
 | Dashboard | 1,079 tests on three device profiles | All pass |
 
-**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The complete firmware image has not been built with these tiles. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
+**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. A complete firmware build with these tiles has not been confirmed yet. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
 
-Run the checks for the new tiles with `make test-pad-apps`. They need Python 3 with Pillow and a C compiler.
+Run the checks for the new tiles with `make test-pad-apps` on the `j36-tiles` branch. They need Python 3 with Pillow and a C compiler.
 
 ## The original project
 
@@ -282,10 +314,10 @@ The ARM32 Android runtime uses [vendored app sources](apps/VENDORED-ANDROID.md),
 
 ## Licenses and credits
 
-Diamond's own code is available under [MPL 2.0 or GPL 2.0 or later](device/j36-ultra/LICENSE). The [license notices](LICENSES.md) list every included part. **PicoDrive and FinalBurn Neo do not allow commercial use**, so remove them before you sell a device or image with this system.
+Diamond's own code is available under [MPL 2.0 or GPL 2.0 or later](device/j36-ultra/LICENSE). The [license notices](https://github.com/Maruvictor/Diamond/blob/j36-tiles/LICENSES.md) list every included part. **PicoDrive and FinalBurn Neo do not allow commercial use**, so remove them before you sell a device or image with this system.
 
 - Board games: [@maru_concepts](https://www.instagram.com/maru_concepts/)
 - Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, prepared by [Protomaps](https://protomaps.com/)
-- Games in the pictures: Thwaite © Damian Yerrick (GPL 3.0) and Blast Arena Advance © Mathew Carr (MIT)
+- Games in the pictures: Thwaite and Concentration Room © Damian Yerrick (GPL 3.0), Blast Arena Advance © Mathew Carr (MIT)
 
 The app pictures are screens from the test system. The handheld around the Home screen is a drawing, not a photo of the J36 Ultra.
