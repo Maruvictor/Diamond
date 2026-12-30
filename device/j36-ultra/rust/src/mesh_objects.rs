@@ -123,6 +123,16 @@ pub(super) fn books(m: &mut Model) {
     panel(m,[4.1,10.4,0.5],[1.4,2.5,0.28],0.18,[0x113632,0x40978a,0x28796f]);
 }
 
+pub(super) fn chat(m: &mut Model) {
+    // A solid speech bubble with three raised dots.
+    let shell=[0x1d4f4a,0xa5eadb,0x58b9a7];
+    slab(m,&[[2.6,3.2],[-3.4,3.2],[-4.2,-4.6]],[-4.6,7.4,0.],2.2,0.4,shell);
+    panel(m,[0.,-1.6,0.],[12.6,8.6,3.1],3.4,shell);
+    for x in [-6.,0.,6.] {
+        panel(m,[x,-1.6,3.5],[1.7,1.7,0.6],1.5,[STEEL,BRIGHT,WHITE]);
+    }
+}
+
 pub(super) fn neogeo(m: &mut Model) {
     // Only the rim needs geometry. The face uses the app's launcher texture.
     disc(m, [0.,0.,0.], 64, &[

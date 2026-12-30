@@ -137,12 +137,12 @@ fn settings_card(width: i32, y: i32, height: i32, index: usize, count: usize) ->
         else { (24 + left + 8, right) };
     Rect { x, y, w, h: height }
 }
-pub const HOME_ICONS: [Icon; HOME_COUNT] = [Icon::Games, Icon::Media, Icon::Storage, Icon::Settings, Icon::Xbox, Icon::Alice, Icon::Phone, Icon::Games, Icon::Games, Icon::Camera, Icon::Games, Icon::Media, Icon::Settings];
+pub const HOME_ICONS: [Icon; HOME_COUNT] = [Icon::Games, Icon::Media, Icon::Storage, Icon::Settings, Icon::Xbox, Icon::Alice, Icon::Phone, Icon::Games, Icon::Games, Icon::Camera, Icon::Games, Icon::Media, Icon::Settings, Icon::Alice];
 pub const HOME_MESHES: [home_scene::HomeMesh; HOME_COUNT] = {
     use home_scene::HomeMesh::*;
-    [Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault]
+    [Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault, Chat]
 };
-pub const HOME_LABELS: [&str; HOME_COUNT] = ["Virtua", "MEDIA", "STORAGE", "SETTINGS", "Xbox", "Alice", "Phone", "Android", "Windows", "CAMERA", "NeoGeo", "Books", "Vault"];
+pub const HOME_LABELS: [&str; HOME_COUNT] = ["Virtua", "MEDIA", "STORAGE", "SETTINGS", "Xbox", "Alice", "Phone", "Android", "Windows", "CAMERA", "NeoGeo", "Books", "Vault", "AI chat"];
 
 pub fn background(screen: &mut Screen, phase: f32) {
     let (w, h) = (screen.width as i32, screen.height as i32);
@@ -396,6 +396,9 @@ pub fn app_card(screen: &mut Screen, rect: Rect, frame: Option<&std::sync::Arc<V
 
 /// Carousel positions are contiguous. Keep model, hit and launch IDs stable.
 pub fn home_tiles(has_modem: bool) -> &'static [usize] {
+    // The AI chat needs the J36 app runner. Other boards keep their own list.
+    #[cfg(not(feature = "touch-dashboard"))]
+    if !has_modem { return &[0,13,10,1,11,12,2,3,4,9]; }
     if has_modem { &[0,10,1,11,12,2,3,4,5,6,9] } else { &[0,10,1,11,12,2,3,4,9] }
 }
 

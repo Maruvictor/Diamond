@@ -439,7 +439,7 @@ def prepare_startup_caches(root: Path):
     run([*target, root / "usr/bin/python3", "-B", "-sSP", "-m", "compileall", "-q",
          "--invalidation-mode", "unchecked-hash", "-s", root, "-p", "/",
          root / "usr/lib/python3.13", root / "usr/lib/python3/dist-packages/gi",
-         starter, root / "opt/diamond/books"], env=env)
+         starter, root / "opt/diamond/books", root / "opt/diamond/assistant"], env=env)
     if not any((starter / "__pycache__").glob("diamond_tiles.*.pyc")):
         raise RuntimeError("Missing launcher bytecode")
 
@@ -858,6 +858,10 @@ def build_application_runtime(stage, *, cross_compile="arm-linux-gnueabihf-", jo
         books.mkdir(parents=True, exist_ok=True)
         for module in ("reader.py", "library.py"):
             shutil.copyfile(REPO / "apps/books" / module, books / module)
+        assistant = root / "opt/diamond/assistant"
+        assistant.mkdir(parents=True, exist_ok=True)
+        for module in ("assistant.py", "providers.py"):
+            shutil.copyfile(REPO / "apps/assistant" / module, assistant / module)
         camera = root / "opt/diamond/bin/diamond-camera.py"
         camera.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(HERE.parent / "common/diamond-camera.py", camera)
@@ -880,7 +884,7 @@ def build_application_runtime(stage, *, cross_compile="arm-linux-gnueabihf-", jo
               "display": "private Xvfb/XTest; dashboard composites XWD below its landscape title bar",
               "rendering": "Private Xvfb with EGL/VirtualGL on a verified render node and X11 fallback.",
               "vault_sha256": sha256(final / "usr/bin/diamond-vault"),
-              "applications": ["Vault", "Books", "NeoGeo", "openxcloud", "Diamond Music", "Diamond Video", "FFplay fallback", "native ARMhf games", "Phone", "Wi-Fi", "Alice (SMS)", "Camera", "Android Apps (ATL/ART ARMhf)",
+              "applications": ["Vault", "Books", "AI chat", "NeoGeo", "openxcloud", "Diamond Music", "Diamond Video", "FFplay fallback", "native ARMhf games", "Phone", "Wi-Fi", "Alice (SMS)", "Camera", "Android Apps (ATL/ART ARMhf)",
                                *(["Windows (WoW64)" if arm64 else "Windows (Wine32)"] if windows else []),
                                "Box64 Apps (Linux i386 and x86-64)" if arm64 else "Box86 Apps (Linux i386)"],
               f"{profile.name}_payload_sha256": sha256(final / "usr/bin" / profile.name),
