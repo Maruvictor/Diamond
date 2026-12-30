@@ -4,7 +4,7 @@ A J36 Ultra Home tile for text chats with Claude, Mistral, OpenAI, Gemini, Grok,
 OpenRouter or an OpenAI-compatible server of your own.
 
 1. Connect to Wi-Fi and check the date and time in Settings.
-2. Make a folder named `ai` on the DIAMOND drive and create `keys.txt` in it.
+2. Make a folder named `ai` on the VIRTUA drive and create `keys.txt` in it.
 
    ```text
    claude = your-key

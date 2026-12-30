@@ -137,19 +137,19 @@ fn settings_card(width: i32, y: i32, height: i32, index: usize, count: usize) ->
         else { (24 + left + 8, right) };
     Rect { x, y, w, h: height }
 }
-// The last four tiles need the J36 app runner. Touch boards leave them out.
-const fn home_items<T: Copy>(all: [T; 17]) -> [T; HOME_COUNT] {
+// The last five tiles need the J36 app runner. Touch boards leave them out.
+const fn home_items<T: Copy>(all: [T; 18]) -> [T; HOME_COUNT] {
     let mut out = [all[0]; HOME_COUNT];
     let mut i = 0;
     while i < HOME_COUNT { out[i] = all[i]; i += 1; }
     out
 }
-pub const HOME_ICONS: [Icon; HOME_COUNT] = home_items([Icon::Games, Icon::Media, Icon::Storage, Icon::Settings, Icon::Xbox, Icon::Alice, Icon::Phone, Icon::Games, Icon::Games, Icon::Camera, Icon::Games, Icon::Media, Icon::Settings, Icon::Alice, Icon::Camera, Icon::Games, Icon::Storage]);
+pub const HOME_ICONS: [Icon; HOME_COUNT] = home_items([Icon::Games, Icon::Media, Icon::Storage, Icon::Settings, Icon::Xbox, Icon::Alice, Icon::Phone, Icon::Games, Icon::Games, Icon::Camera, Icon::Games, Icon::Media, Icon::Settings, Icon::Alice, Icon::Camera, Icon::Games, Icon::Storage, Icon::Games]);
 pub const HOME_MESHES: [home_scene::HomeMesh; HOME_COUNT] = {
     use home_scene::HomeMesh::*;
-    home_items([Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault, Chat, Web, Maps, Board])
+    home_items([Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault, Chat, Web, Maps, Board, Retro])
 };
-pub const HOME_LABELS: [&str; HOME_COUNT] = home_items(["Virtua", "MEDIA", "STORAGE", "SETTINGS", "Xbox", "Alice", "Phone", "Android", "Windows", "CAMERA", "NeoGeo", "Books", "Vault", "AI chat", "Web", "Maps", "Board games"]);
+pub const HOME_LABELS: [&str; HOME_COUNT] = home_items(["Virtua", "MEDIA", "STORAGE", "SETTINGS", "Xbox", "Alice", "Phone", "Android", "Windows", "CAMERA", "NeoGeo", "Books", "Vault", "AI chat", "Web", "Maps", "Board games", "Retro games"]);
 
 pub fn background(screen: &mut Screen, phase: f32) {
     let (w, h) = (screen.width as i32, screen.height as i32);
@@ -404,7 +404,7 @@ pub fn app_card(screen: &mut Screen, rect: Rect, frame: Option<&std::sync::Arc<V
 /// Carousel positions are contiguous. Keep model, hit and launch IDs stable.
 pub fn home_tiles(has_modem: bool) -> &'static [usize] {
     #[cfg(not(feature = "touch-dashboard"))]
-    if !has_modem { return &[0,16,13,14,15,10,1,11,12,2,3,4,9]; }
+    if !has_modem { return &[17,16,0,13,14,15,10,1,11,12,2,3,4,9]; }
     if has_modem { &[0,10,1,11,12,2,3,4,5,6,9] } else { &[0,10,1,11,12,2,3,4,9] }
 }
 

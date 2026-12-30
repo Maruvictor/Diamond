@@ -13,7 +13,7 @@ Offline maps for the J36 Ultra. Data comes from OpenStreetMap through
    pmtiles extract https://build.protomaps.com/20261229.pmtiles malta.pmtiles --bbox=14.15,35.77,14.60,36.10 --maxzoom=14
    ```
 
-4. Copy the file to a folder named `maps` on the DIAMOND drive, eject it and open **Maps**.
+4. Copy the file to a folder named `maps` on the VIRTUA drive, eject it and open **Maps**.
 
 Add `--dry-run` to see the size first. Each extra zoom level roughly doubles it.
 Use 14 for streets in a city or small region and 11 or 12 for a large country.

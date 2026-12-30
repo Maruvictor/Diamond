@@ -13,10 +13,10 @@ mod mesh_objects;
 
 #[derive(Clone, Copy, Debug)]
 pub enum HomeMesh {
-    Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault, Chat, Web, Maps, Board,
+    Games, Media, Storage, Settings, Xbox, Alice, Phone, Android, Windows, Camera, NeoGeo, Books, Vault, Chat, Web, Maps, Board, Retro,
 }
 
-pub const COUNT: usize = if cfg!(feature = "touch-dashboard") { 13 } else { 17 };
+pub const COUNT: usize = if cfg!(feature = "touch-dashboard") { 13 } else { 18 };
 type Point = [f32; 3];
 
 // Mesh speed follows the sustained frame rate. Preparing one frame ahead
@@ -177,6 +177,7 @@ impl Model {
             Web => mesh_objects::web(&mut model),
             Maps => mesh_objects::maps(&mut model),
             Board => mesh_objects::board(&mut model),
+            Retro => mesh_objects::retro(&mut model),
         }
         model
     }
@@ -451,7 +452,7 @@ mod tests {
         assert_eq!(offset(COUNT-1,0.,COUNT),-1.);
         assert_eq!(offset(0,(COUNT-1) as f32,COUNT),1.);
         for mesh in [HomeMesh::Games,HomeMesh::Media,HomeMesh::Storage,HomeMesh::Settings,HomeMesh::Alice,
-                     HomeMesh::Phone,HomeMesh::Android,HomeMesh::Windows,HomeMesh::Camera,HomeMesh::NeoGeo,HomeMesh::Books,HomeMesh::Vault,HomeMesh::Chat,HomeMesh::Web,HomeMesh::Maps,HomeMesh::Board] {
+                     HomeMesh::Phone,HomeMesh::Android,HomeMesh::Windows,HomeMesh::Camera,HomeMesh::NeoGeo,HomeMesh::Books,HomeMesh::Vault,HomeMesh::Chat,HomeMesh::Web,HomeMesh::Maps,HomeMesh::Board,HomeMesh::Retro] {
             let model=Model::for_home(mesh);
             screen.pixels.fill(0);
             model.draw(&mut screen,48.,48.,88.,0.);

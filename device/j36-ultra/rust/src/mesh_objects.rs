@@ -180,6 +180,21 @@ pub(super) fn board(m: &mut Model) {
     }
 }
 
+pub(super) fn retro(m: &mut Model) {
+    // An upright handheld with a small landscape on its screen.
+    panel(m,[0.,0.,0.],[8.4,12.6,1.9],2.2,[0x4a3a7a,0xb7a3ee,0x8d78cf]);
+    panel(m,[0.,-5.2,1.95],[6.9,5.4,0.3],0.8,[BLACK,GRAPHITE,CARBON]);
+    panel(m,[0.,-5.2,2.3],[5.7,4.3,0.15],0.2,[0x24506b,0x7cc4e8,0x5aa9d6]);
+    panel(m,[-2.4,-3.1,2.5],[3.2,2.,0.1],0.1,[0x2f6b35,0x86d06f,0x5fb252]);
+    panel(m,[3.1,-6.8,2.5],[1.1,1.1,0.1],1.,[0xa07818,0xffe07a,0xf6c945]);
+    panel(m,[-4.2,5.,2.],[2.7,0.95,0.7],0.3,[BLACK,STEEL,GRAPHITE]);
+    panel(m,[-4.2,5.,2.],[0.95,2.7,0.7],0.3,[BLACK,STEEL,GRAPHITE]);
+    for (x,y,c) in [(5.6,4.,0xe45b5b),(3.,6.,0xf3c14d)] {
+        panel(m,[x,y,2.1],[1.3,1.3,0.6],1.2,[0x5a2020,WHITE,c]);
+    }
+    for x in [-1.6,1.6] { panel(m,[x,9.6,2.],[1.1,0.4,0.3],0.3,[BLACK,STEEL,GRAPHITE]); }
+}
+
 pub(super) fn neogeo(m: &mut Model) {
     // Only the rim needs geometry. The face uses the app's launcher texture.
     disc(m, [0.,0.,0.], 64, &[

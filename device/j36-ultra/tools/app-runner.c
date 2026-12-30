@@ -69,7 +69,7 @@ static bool notification_changed;
 static bool notification_ack_pending;
 #include "media-controls.h"
 static int media_focus=PLAY_PAUSE;
-static bool books, assistant, maps, web, board_games, pad_app, unified;
+static bool books, assistant, maps, web, board_games, emulators, pad_app, unified;
 static int windows_lease = -1; /* Held until this supervisor exits. */
 static bool dashboard_controls;
 static bool music_controls, media_paused;
@@ -400,15 +400,21 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
     }
     if (assistant) {
         app_card("ai", ROOT "/tmp/assistant-sd", ROOT "/tmp/diamond-sd-mount");
-        app_volume("/share", "ai", ROOT "/tmp/assistant-share", false);
-        app_volume("/run/diamond-userdata/diamond", "assistant-state", ROOT "/tmp/assistant-state", true);
+        app_folder("/share", "ai", ROOT "/tmp/assistant-share", false);
+        app_state("assistant-state", ROOT "/tmp/assistant-state", ROOT "/tmp/diamond-sd-mount");
     }
     if (maps) {
         app_card("maps", ROOT "/tmp/maps-sd", ROOT "/tmp/diamond-sd-mount");
-        app_volume("/share", "maps", ROOT "/tmp/maps-share", false);
-        app_volume("/run/diamond-userdata/diamond", "maps-state", ROOT "/tmp/maps-state", true);
+        app_folder("/share", "maps", ROOT "/tmp/maps-share", false);
+        app_state("maps-state", ROOT "/tmp/maps-state", ROOT "/tmp/diamond-sd-mount");
     }
-    if (web) app_volume("/run/diamond-userdata/diamond", board_games ? "board-games-state" : "browser-state", ROOT "/tmp/browser-state", true);
+    if (web) app_state(board_games ? "board-games-state" : "browser-state", ROOT "/tmp/browser-state", ROOT "/tmp/diamond-sd-mount");
+    if (emulators) {
+        bool card = app_game_card(ROOT "/tmp/roms-card", ROOT "/tmp/emulator-state", ROOT "/tmp/diamond-game-card");
+        if (!card) app_card("roms", ROOT "/tmp/roms-sd", ROOT "/tmp/diamond-sd-mount");
+        app_folder("/share", "roms", ROOT "/tmp/roms-share", false);
+        if (access(ROOT "/tmp/emulator-state", F_OK)) app_state("emulator-state", ROOT "/tmp/emulator-state", ROOT "/tmp/diamond-sd-mount");
+    }
     if (neogeo && !diamond_bind_sd_environment(ROOT "/tmp/diamond-neogeo",
             ROOT "/tmp/diamond-sd-mount", 65534, "NeoGeo"))
         setenv("DIAMOND_NEOGEO_SD", "1", 1);
@@ -645,6 +651,7 @@ struct InputDevice {
     bool pad, published, keyboard, management_key, primary, stream;
     unsigned meta;
     float x, y;
+    signed char held[2];
     KeySym direction;
     uint64_t repeat_at;
     struct input_absinfo axes[2];
@@ -859,6 +866,36 @@ static void forward_key(Display *display, struct InputDevice *input, struct inpu
         XTestFakeKeyEvent(display,event.code+8,event.value!=0,CurrentTime);
 }
 
+// Games need to know how long a button is held. Press and release real keys.
+static void emulator_axis(Display *display, struct InputDevice *input, bool vertical, int value) {
+    signed char *held = &input->held[vertical];
+    if (*held == value) return;
+    if (*held) key(display, vertical ? (*held < 0 ? XK_Up : XK_Down) : (*held < 0 ? XK_Left : XK_Right), false);
+    if (value) key(display, vertical ? (value < 0 ? XK_Up : XK_Down) : (value < 0 ? XK_Left : XK_Right), true);
+    *held = value;
+}
+static void emulator_input(Display *display, struct InputDevice *input, struct input_event event) {
+    if (event.type == EV_ABS && (event.code == ABS_HAT0X || event.code == ABS_HAT0Y))
+        return emulator_axis(display, input, event.code == ABS_HAT0Y, event.value < 0 ? -1 : event.value > 0);
+    if (event.type == EV_ABS && input->pad && (event.code == ABS_X || event.code == ABS_Y)) {
+        bool vertical = event.code == ABS_Y;
+        float value = stick_value(&input->axes[vertical], event.value);
+        // Release later than the press, so a resting stick cannot flicker.
+        float limit = input->held[vertical] ? .35f : .55f;
+        return emulator_axis(display, input, vertical, value < -limit ? -1 : value > limit);
+    }
+    if (event.type != EV_KEY || event.value == 2) return;
+    static const struct { unsigned short code; KeySym symbol; } map[] = {
+        {BTN_DPAD_UP, XK_Up}, {BTN_DPAD_DOWN, XK_Down}, {BTN_DPAD_LEFT, XK_Left}, {BTN_DPAD_RIGHT, XK_Right},
+        {KEY_UP, XK_Up}, {KEY_DOWN, XK_Down}, {KEY_LEFT, XK_Left}, {KEY_RIGHT, XK_Right},
+        {BTN_SOUTH, XK_F1}, {BTN_WEST, XK_F2}, {BTN_NORTH, XK_F3}, {BTN_START, XK_F4}, {BTN_SELECT, XK_F5},
+        {BTN_EAST, XK_Escape}, {BTN_TL, XK_Prior}, {BTN_TR, XK_Next}, {BTN_TL2, XK_F6}, {BTN_TR2, XK_F7},
+        {BTN_THUMBL, XK_F8}, {BTN_THUMBR, XK_F9},
+    };
+    for (unsigned i = 0; i < sizeof map / sizeof *map; i++)
+        if (map[i].code == event.code) { key(display, map[i].symbol, event.value != 0); return; }
+}
+
 // A launcher and its guest can share X11. Never synthesize a Delete key
 // into the active game, Wine desktop or Android text field.
 static int launcher_buttons = -1;
@@ -900,6 +937,7 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
             if (event.type==EV_SYN && event.code==SYN_DROPPED) sync_keyboard(&inputs[i]);
         }
         if (keyboards_only) continue;
+        if (emulators) { emulator_input(display, &inputs[i], event); continue; }
         if (!pointer && event.type == EV_ABS && (event.code == ABS_HAT0X || event.code == ABS_HAT0Y)) {
             if (!event.value) continue;
             event.code = event.code == ABS_HAT0X ? (event.value < 0 ? KEY_LEFT : KEY_RIGHT)
@@ -1027,7 +1065,7 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
             }
         }
     }
-    if ((pointer || selecting || pad_app) && !keyboards_only && !captured) {
+    if ((pointer || selecting || (pad_app && !emulators)) && !keyboards_only && !captured) {
         int dx = 0, dy = 0;
         for (unsigned i = 0; i < count; i++) if (inputs[i].pad) {
             if (selecting || pad_app) {
@@ -1123,6 +1161,7 @@ static void discard_input(Display *display, struct InputDevice *inputs, unsigned
                 }
             }
         }
+        inputs[i].held[0]=inputs[i].held[1]=0;
     }
     if (!display) return;
     char keys[32];
@@ -1691,7 +1730,8 @@ int main(int argc,char **argv) {
     books = argc == 2 && !strcmp(argv[1], "books");
     assistant = argc == 2 && !strcmp(argv[1], "assistant");
     maps = argc == 2 && !strcmp(argv[1], "maps");
-    pad_app = assistant || maps;
+    emulators = argc == 2 && !strcmp(argv[1], "emulators");
+    pad_app = assistant || maps || emulators;
     board_games = argc == 2 && !strcmp(argv[1], "board-games");
     web = board_games || (argc == 2 && !strcmp(argv[1], "web"));
     dashboard_controls = camera || neogeo || books || pad_app;
@@ -2120,7 +2160,8 @@ int main(int argc,char **argv) {
         } else if(pad_app) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             setenv("LANG","C.UTF-8",1);setenv("LC_ALL","C.UTF-8",1);
-            execl("/usr/bin/python3","python3","-B",assistant ? "/opt/diamond/assistant/assistant.py" : "/opt/diamond/maps/maps.py",(char*)NULL);
+            execl("/usr/bin/python3","python3","-B",
+                  assistant ? "/opt/diamond/assistant/assistant.py" : maps ? "/opt/diamond/maps/maps.py" : "/opt/diamond/emulators/emulators.py",(char*)NULL);
         } else if(web) {
             if (prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0)) _exit(126);
             setenv("LANG","C.UTF-8",1);setenv("LC_ALL","C.UTF-8",1);

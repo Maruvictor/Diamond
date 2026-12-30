@@ -179,3 +179,12 @@ software and the parties involved; it transfers nothing.
 
 Diamond is not affiliated with or endorsed by the Debian project, MediaTek Inc.,
 Rockchip, the Mozilla Foundation or the Qt Company.
+
+---
+
+### Emulator cores
+
+`apps/emulators/build.py` downloads and compiles libretro cores at pinned commits.
+Each keeps its own license, copied to `opt/diamond/emulators/licenses/`.
+PicoDrive and FinalBurn Neo restrict commercial use. The commercial grant above
+does not cover them. Remove both before selling an image or device.

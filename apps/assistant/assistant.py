@@ -103,10 +103,10 @@ class Assistant(Pad):
         service, custom = SERVICES[self.name], self.name == "custom"
         self.header(("Connect to " if custom else "Add a key for ") + service.name)
         steps = (["Use a server on your network that speaks the OpenAI format.", "",
-                  "On your computer, make a folder named  ai  on the DIAMOND", "drive. Create  keys.txt  in it with this line:", "",
+                  "On your computer, make a folder named  ai  on the VIRTUA", "drive. Create  keys.txt  in it with this line:", "",
                   "    custom.url = http://192.168.1.20:11434/v1"] if custom else
                  ["1.  On your phone or computer, create an API key at", f"     {service.keys.removeprefix('https://')}", "",
-                  "2.  Make a folder named  ai  on the DIAMOND drive.", "     Create  keys.txt  in it with this line:", "",
+                  "2.  Make a folder named  ai  on the VIRTUA drive.", "     Create  keys.txt  in it with this line:", "",
                   f"         {self.name} = your-key", "",
                   "3.  Eject the drive, come back here and press Y.", "     Then delete keys.txt from the drive."])
         for i, line in enumerate(steps):

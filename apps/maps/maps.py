@@ -184,7 +184,7 @@ class Maps(Pad):
         for i, line in enumerate(("No maps on this card yet.", "",
                                   "1.  On a computer, cut out a region with the free pmtiles tool.",
                                   "     See apps/maps/README.md for the commands.", "",
-                                  "2.  Make a folder named  maps  on the DIAMOND drive and", "     copy the .pmtiles file into it.", "",
+                                  "2.  Make a folder named  maps  on the VIRTUA drive and", "     copy the .pmtiles file into it.", "",
                                   "3.  Eject the drive, come back here and press Y.")):
             self.text(24, 76 + i * 28, line, 15, INK, width=self.w - 48)
         self.footer("Y  Look again     B  Close")
