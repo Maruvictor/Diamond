@@ -29,7 +29,7 @@ It builds on [Diamond](https://github.com/Cybertwip/Diamond), a lightweight Linu
 | Obsidian | Planned | Reading and writing the notes in an Obsidian vault |
 | Nintendo 64 and PSP | Idea | Emulators for both, as far as the chip allows |
 
-The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. Planned parts can change.
+The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. **There is no firmware to install yet:** the first complete build stopped with an error on December 30, 2026. Planned parts can change.
 
 ## The new look
 
@@ -97,6 +97,9 @@ Offline maps with place search and saved places. You choose the regions and copy
 ## Install
 
 ![Six steps: back up, check the device, get the files, try a dry run, install, start and set up](docs/images/j36/install.webp)
+
+> [!NOTE]
+> There is no finished firmware for the new parts yet. These steps show how the installation will work.
 
 These steps are for a Mac. The [build and flash guide](docs/build-and-flash.md) covers Windows, Linux and problems in more detail.
 
@@ -203,7 +206,7 @@ Delete `keys.txt` after AI chat confirms that it copied the keys. Never put real
 | Game player | Memory checkers on five emulators, with damaged save files | No errors |
 | Dashboard | 1,079 tests on three device profiles | All pass |
 
-**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. A complete firmware build with these tiles has not been confirmed yet. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
+**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The first complete firmware build with these tiles stopped with an error on December 30, 2026. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
 
 Run the checks for the new tiles with `make test-pad-apps` on the `j36-tiles` branch. They need Python 3 with Pillow and a C compiler.
 
