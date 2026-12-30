@@ -398,22 +398,22 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
         books_volume("/share", ROOT "/tmp/books-share", false, false);
         books_volume("/run/diamond-userdata/diamond", ROOT "/tmp/books-state", true, true);
     }
+    const char *scratch = ROOT "/tmp/diamond-sd-mount";
     if (assistant) {
-        app_card("ai", ROOT "/tmp/assistant-sd", ROOT "/tmp/diamond-sd-mount");
         app_folder("/share", "ai", ROOT "/tmp/assistant-share", false);
-        app_state("assistant-state", ROOT "/tmp/assistant-state", ROOT "/tmp/diamond-sd-mount");
+        app_storage("ai", ROOT "/tmp/assistant-sd", "assistant-state", ROOT "/tmp/assistant-state", scratch);
     }
     if (maps) {
-        app_card("maps", ROOT "/tmp/maps-sd", ROOT "/tmp/diamond-sd-mount");
         app_folder("/share", "maps", ROOT "/tmp/maps-share", false);
-        app_state("maps-state", ROOT "/tmp/maps-state", ROOT "/tmp/diamond-sd-mount");
+        app_storage("maps", ROOT "/tmp/maps-sd", "maps-state", ROOT "/tmp/maps-state", scratch);
     }
-    if (web) app_state(board_games ? "board-games-state" : "browser-state", ROOT "/tmp/browser-state", ROOT "/tmp/diamond-sd-mount");
+    if (web) app_storage(NULL, NULL, board_games ? "board-games-state" : "browser-state", ROOT "/tmp/browser-state", scratch);
     if (emulators) {
-        bool card = app_game_card(ROOT "/tmp/roms-card", ROOT "/tmp/emulator-state", ROOT "/tmp/diamond-game-card");
-        if (!card) app_card("roms", ROOT "/tmp/roms-sd", ROOT "/tmp/diamond-sd-mount");
         app_folder("/share", "roms", ROOT "/tmp/roms-share", false);
-        if (access(ROOT "/tmp/emulator-state", F_OK)) app_state("emulator-state", ROOT "/tmp/emulator-state", ROOT "/tmp/diamond-sd-mount");
+        // A write-protected game card has no saves folder. Keep them elsewhere.
+        bool card = app_game_card(ROOT "/tmp/roms-card", ROOT "/tmp/emulator-state", scratch);
+        if (!card || access(ROOT "/tmp/emulator-state", F_OK))
+            app_storage(card ? NULL : "roms", ROOT "/tmp/roms-sd", "emulator-state", ROOT "/tmp/emulator-state", scratch);
     }
     if (neogeo && !diamond_bind_sd_environment(ROOT "/tmp/diamond-neogeo",
             ROOT "/tmp/diamond-sd-mount", 65534, "NeoGeo"))
@@ -445,8 +445,9 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
             break;
         }
     }
-    const char *nodes[]={"null","zero","random","urandom"};
-    for (unsigned i=0;i<sizeof nodes/sizeof nodes[0];i++) {
+    // The last two are only for WebKit's sandbox, which creates its own /dev.
+    const char *nodes[]={"null","zero","random","urandom","full","tty"};
+    for (unsigned i=0;i<(web ? 6u : 4u);i++) {
         char source[128],target[256];
         snprintf(source,sizeof source,"/dev/%s",nodes[i]);
         snprintf(target,sizeof target,ROOT "/dev/%s",nodes[i]);
@@ -536,6 +537,8 @@ static int enter_runtime(bool browser, bool xbox, bool android, bool box86, bool
         if (!*render_node && mount("sysfs",ROOT "/sys","sysfs",MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC,NULL)<0) return -1;
         if (setenv("GILRS_DISABLE_UDEV","1",1)<0) return -1;
     }
+    // WebKit's sandbox binds /sys and refuses to start a page without it.
+    if (web && !*render_node && mount("sysfs",ROOT "/sys","sysfs",MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC,NULL)<0) return -1;
     if (debug_app && apk_fd < 0) {
         if (windows_fd >= 0) {
             const char *game = ROOT "/tmp/game";
@@ -939,7 +942,10 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
         if (keyboards_only) continue;
         if (emulators) { emulator_input(display, &inputs[i], event); continue; }
         if (!pointer && event.type == EV_ABS && (event.code == ABS_HAT0X || event.code == ABS_HAT0Y)) {
-            if (!event.value) continue;
+            if (!event.value) {
+                if (pad_app) *(event.code == ABS_HAT0X ? &inputs[i].x : &inputs[i].y) = 0;
+                continue;
+            }
             event.code = event.code == ABS_HAT0X ? (event.value < 0 ? KEY_LEFT : KEY_RIGHT)
                                                  : (event.value < 0 ? KEY_UP : KEY_DOWN);
             event.type = EV_KEY;
@@ -1001,6 +1007,19 @@ static void send_input(Display *display, struct InputDevice *inputs, unsigned co
               case BTN_WEST:ks=XK_F2;break; case BTN_NORTH:ks=XK_F3;break;
               case BTN_START:ks=XK_F4;break;
               case BTN_TL:ks=XK_Prior;break; case BTN_TR:ks=XK_Next;break;
+            }
+            // Not every pad driver repeats a held direction. Repeat it here, at
+            // the same pace as the stick, and ignore the driver's own repeats.
+            const bool vertical = ks==XK_Up || ks==XK_Down;
+            if (pad_app && inputs[i].pad && (vertical || ks==XK_Left || ks==XK_Right)) {
+                float *axis = vertical ? &inputs[i].y : &inputs[i].x;
+                if (event.value == 1) {
+                    *axis = ks==XK_Up || ks==XK_Left ? -1.f : 1.f;
+                    inputs[i].direction = ks;
+                    inputs[i].repeat_at = now + 360;
+                    tap(display, ks);
+                } else if (!event.value) *axis = 0;
+                continue;
             }
             bool repeat = (selecting || pad_app) && event.value == 2 && (ks==XK_Up || ks==XK_Down || ks==XK_Left || ks==XK_Right || (pad_app && ks==XK_F3));
             if (ks!=NoSymbol && (event.value==1 || repeat)) tap(display,ks);
@@ -1287,6 +1306,40 @@ static void terminate_child(pid_t pid, int signal_number) {
     }
     kill(pid, SIGKILL);
     while (waitpid(pid, NULL, 0)<0 && errno==EINTR) {}
+}
+static unsigned signal_children(pid_t except, int signal_number) {
+    DIR *processes = opendir("/proc");
+    struct dirent *entry;
+    unsigned found = 0;
+    while (processes && (entry = readdir(processes))) {
+        char *end, path[64], stat[512];
+        long pid = strtol(entry->d_name, &end, 10);
+        if (pid <= 0 || *end || pid == except) continue;
+        snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        ssize_t length = read(fd, stat, sizeof stat - 1);
+        close(fd);
+        if (length <= 0) continue;
+        stat[length] = 0;
+        // The program name can hold any character, so search for its last ")".
+        char *fields = strrchr(stat, ')'), state;
+        int parent;
+        if (!fields || sscanf(fields + 1, " %c %d", &state, &parent) != 2 || parent != getpid()) continue;
+        if (state != 'Z') { kill((pid_t)pid, signal_number); kill((pid_t)pid, SIGCONT); }
+        waitpid((pid_t)pid, NULL, WNOHANG);
+        found++;
+    }
+    if (processes) closedir(processes);
+    return found;
+}
+/* dbus-run-session leaves its bus behind when it is terminated, and WebKit has
+ * helpers in sessions of their own. Each one keeps the app's private mounts and
+ * so the SD card in use. This process adopts and ends them. */
+static void stop_helpers(pid_t server) {
+    uint64_t start = monotonic_ms();
+    while (signal_children(server, monotonic_ms() - start < 700 ? SIGTERM : SIGKILL) &&
+           monotonic_ms() - start < 2000) usleep(20000);
 }
 static void stop_with_parent(pid_t parent) {
     if (prctl(PR_SET_PDEATHSIG,SIGKILL)<0 || getppid()!=parent) _exit(126);
@@ -2057,6 +2110,7 @@ int main(int argc,char **argv) {
         perror("Launcher buttons");
     const uint64_t app_at=monotonic_ms();
     bool reported=false;
+    if (web && prctl(PR_SET_CHILD_SUBREAPER,1,0,0,0)) perror("Application helpers");
     pid_t app=fork();
     if(app==0) {
         stop_with_parent(runner);
@@ -2571,6 +2625,7 @@ int main(int argc,char **argv) {
     }
     /* Every exit path reaps its application before releasing the X server. */
     if(app>0) terminate_child(app,SIGTERM);
+    if(web) stop_helpers(server);
     if(input_control[0]>=0) close(input_control[0]);
     if(launcher_buttons>=0) close(launcher_buttons);
     if(windows_apps>=0) close(windows_apps);

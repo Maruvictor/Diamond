@@ -14,31 +14,41 @@ static bool app_folder(const char *path, const char *name, const char *target, b
     return bound;
 }
 
-static void app_card(const char *name, const char *target, const char *scratch) {
-    int card = diamond_sd_find_mounted(true);
-    bool temporary = card == -1;
-    if (temporary) card = diamond_sd_mount_card(scratch, true);
+// Bind an app's public folder from the card and its private state.
+// An expanded apps image takes the space of the private eMMC volume. Diamond
+// then keeps settings in a tmpfs that is empty after every restart. The state
+// goes to a private folder on the ext4 card in that case. Both folders share
+// one mount, because a second one cannot change read-only to writable.
+static void app_storage(const char *public, const char *public_target,
+                        const char *state, const char *state_target, const char *scratch) {
+    const char *internal = "/run/diamond-userdata/diamond";
+    struct statfs fs;
+    bool stored = !statfs(internal, &fs) && fs.f_type != TMPFS_MAGIC && app_folder(internal, state, state_target, true);
+    bool temporary = false;
+    int card = stored ? -1 : diamond_sd_find_mounted(false);
+    if (card == -1) card = diamond_sd_find_mounted(true);
+    if (card == -1 && !stored) {
+        card = diamond_sd_mount_card(scratch, false);
+        if (card < 0) rmdir(scratch);
+        temporary = card >= 0;
+    }
+    if (card == -1) {
+        card = diamond_sd_mount_card(scratch, true);
+        temporary = card >= 0;
+    }
     if (card >= 0) {
-        diamond_bind_directory(card, name, target, false, false);
+        char hidden[64];
+        if (!stored && snprintf(hidden, sizeof hidden, ".diamond-%s", state) < (int)sizeof hidden)
+            stored = !diamond_bind_sd_profile(card, state_target, 65534, hidden);
+        if (public) diamond_bind_directory(card, public, public_target, false, false);
         close(card);
         if (temporary) umount(scratch);
     }
     rmdir(scratch);  // the next mount expects to create it
-}
-
-// An expanded apps image takes the space of the private eMMC volume. Diamond
-// then keeps settings in a tmpfs that is empty after every restart. Use a
-// private folder on the ext4 card in that case.
-static void app_state(const char *name, const char *target, const char *scratch) {
-    const char *internal = "/run/diamond-userdata/diamond";
-    struct statfs fs;
-    bool lasting = !statfs(internal, &fs) && fs.f_type != TMPFS_MAGIC;
-    if (lasting && app_folder(internal, name, target, true)) return;
-    char hidden[64];
-    rmdir(scratch);
-    if (snprintf(hidden, sizeof hidden, ".diamond-%s", name) < (int)sizeof hidden &&
-        !diamond_bind_sd_environment(target, scratch, 65534, hidden)) return;
-    if (!lasting) app_folder(internal, name, target, true);
+    if (!stored) {
+        rmdir(state_target);
+        app_folder(internal, state, state_target, true);
+    }
 }
 
 // A game card from the stock system is FAT or exFAT. Show it read-only and

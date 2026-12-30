@@ -13,6 +13,13 @@ KEY = 34
 
 
 
+def fill_screen(window, title):
+    """Cover the display. The app runner has no window manager to do it."""
+    window.title(title)
+    window.geometry(f"{window.winfo_screenwidth()}x{window.winfo_screenheight()}+0+0")
+    window.focus_force()
+
+
 class Pad:
     """Expects win, canvas, w and h from the app."""
     layer, row, col = 0, 1, 0

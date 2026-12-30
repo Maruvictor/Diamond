@@ -38,14 +38,16 @@ enum { KEY_1=2, KEY_0=11, KEY_Q=16, KEY_P=25, KEY_A=30, KEY_L=38, KEY_Z=44, KEY_
        KEY_F12, KEY_MENU, KEY_HOMEPAGE, KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_POWER,
        BTN_MISC=256, BTN_MODE, BTN_DPAD_UP, BTN_DPAD_DOWN, BTN_DPAD_LEFT, BTN_DPAD_RIGHT,
        BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_START, BTN_TL, BTN_TR,
+       BTN_SELECT, BTN_TL2, BTN_TR2, BTN_THUMBL, BTN_THUMBR,
        BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, KEY_CNT };
 enum { NoSymbol, XK_Up, XK_Down, XK_Left, XK_Right, XK_Return, XK_Escape, XK_Menu,
+       XK_F1, XK_F2, XK_F3, XK_F4, XK_F5, XK_F6, XK_F7, XK_F8, XK_F9, XK_Prior, XK_Next,
        XK_space, XK_plus, XK_minus, XK_Shift_L, XK_BackSpace, XK_period, XK_slash,
        XK_0, XK_1, XK_a, XK_b, XK_c, XK_d, XK_e, XK_f, XK_g, XK_h, XK_i, XK_j,
        XK_k, XK_l, XK_m, XK_n, XK_o, XK_p, XK_q, XK_r, XK_s, XK_t, XK_u, XK_v,
        XK_w, XK_x, XK_y, XK_z };
 enum { PLAY_PAUSE, BACKWARD, FORWARD, CLOSE, MEDIA_ACTIONS };
-static bool dashboard_controls, books, music_controls, media_paused, keyboard_open;
+static bool dashboard_controls, books, pad_app, emulators, web, music_controls, media_paused, keyboard_open;
 static int media_focus;
 static uint64_t controls_until;
 static KeySym taps[32];
@@ -64,7 +66,7 @@ static int ntaps, motions, buttons, forwarded;
 #define XTestFakeKeyEvent(display, ...) ((void)(display))
 #define XFlush(display) ((void)(display))
 #define tap(display, ks) (taps[ntaps++] = (ks))
-#define key(display, ks, pressed) ((void)(ks))
+#define key(display, ks, pressed) ((void)(display), (void)(ks))
 #define monotonic_ms() 0
 #define EVIOCGKEY(bytes) ABS_CNT
 #define EVIOCGABS(code) (code)
@@ -87,6 +89,9 @@ static void queue(unsigned type, unsigned code, int value) {
 }
 static void frame(uint64_t now) {
     send_input(NULL,&pad,1,false,selecting ? NULL : &pointer,selecting,false,true,100,100,.02f,now);
+}
+static void app_frame(uint64_t now) {
+    send_input(NULL,&pad,1,false,NULL,false,false,false,100,100,.02f,now);
 }
 int main(void) {
     int mode[2];
@@ -211,6 +216,36 @@ int main(void) {
     assert(ntaps==14 && taps[13]==XK_Left);
     close(buttons_fd[0]);
     close(buttons_fd[1]);
+
+    // Lists in the pad apps: a held direction repeats at one steady pace, also
+    // when the driver repeats it too, and stops at once when it is released.
+    pad_app=dashboard_controls=true;selecting=false;launcher_buttons=-1;ntaps=0;
+    pad.x=pad.y=0;pad.direction=NoSymbol;
+    queue(EV_KEY,BTN_DPAD_DOWN,1);
+    app_frame(5000);
+    assert(ntaps==1 && taps[0]==XK_Down);
+    for (int at=5010;at<5360;at+=10) { queue(EV_KEY,BTN_DPAD_DOWN,2); app_frame(at); }
+    assert(ntaps==1);
+    app_frame(5360);app_frame(5470);
+    assert(ntaps==2);
+    app_frame(5480);
+    assert(ntaps==3 && taps[2]==XK_Down);
+    queue(EV_KEY,BTN_DPAD_DOWN,0);
+    app_frame(5490);app_frame(6000);
+    assert(ntaps==3);
+    queue(EV_KEY,BTN_SOUTH,0);
+    queue(EV_KEY,BTN_SOUTH,1);queue(EV_KEY,BTN_SOUTH,2);queue(EV_KEY,BTN_TR,1);
+    app_frame(6010);
+    assert(ntaps==5 && taps[3]==XK_F1 && taps[4]==XK_Next);
+    // A controller that reports its direction pad as a hat works the same way.
+    queue(EV_ABS,ABS_HAT0Y,-1);
+    app_frame(7000);app_frame(7359);
+    assert(ntaps==6 && taps[5]==XK_Up);
+    app_frame(7360);app_frame(7480);
+    assert(ntaps==8 && taps[7]==XK_Up);
+    queue(EV_ABS,ABS_HAT0Y,0);
+    app_frame(7490);app_frame(8000);
+    assert(ntaps==8);
     return 0;
 }
 """

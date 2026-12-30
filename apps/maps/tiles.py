@@ -4,6 +4,7 @@ import functools
 import gzip
 import math
 import struct
+import zlib
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -25,6 +26,17 @@ ROADS = {"path": (None, "#c8b79c", 1.2), "other": (None, "#cfc6b8", 1.4), "rail"
 
 class MapError(Exception):
     pass
+
+
+def checked(function):
+    """Report any damage in a map file as a MapError."""
+    @functools.wraps(function)
+    def call(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except (ArithmeticError, AttributeError, EOFError, LookupError, OSError, TypeError, ValueError, struct.error, zlib.error) as error:
+            raise MapError("the map file is damaged") from error
+    return call
 
 
 def varint(data, at):
@@ -107,6 +119,7 @@ class Archive:
             entries.append((last, runs[i], sizes[i], spot))
         return entries
 
+    @checked
     def tile(self, z, x, y):
         if not self.min <= z <= self.max:
             return None
@@ -177,6 +190,8 @@ def geometry(numbers):
             i += 2
             x += (a >> 1) ^ -(a & 1)
             y += (b >> 1) ^ -(b & 1)
+            if max(abs(x), abs(y)) > 1 << 17:  # far outside every tile
+                raise ValueError("coordinates")
             if command == 1:
                 current = [(x, y)]
                 parts.append(current)
@@ -185,6 +200,7 @@ def geometry(numbers):
     return parts
 
 
+@checked
 def decode(data, names):
     """Return {layer: [(type, properties, parts)]} for the requested layers."""
     layers = {}
@@ -231,6 +247,8 @@ def area(ring):
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
 
 
+
+@checked
 def render(data, zoom, crop=(0, 0, 1)):
     """Draw one tile. crop=(column, row, divisions) enlarges part of a parent tile."""
     column, row, divisions = crop
@@ -372,14 +390,20 @@ class Library:
 
     def draw(self, z, x, y):
         """Return (image, labels), or None where no map covers the tile."""
+        damage = None
         for up in range(z + 1):
             zoom, px, py = z - up, x >> up, y >> up
             if up > 9:
                 break
             for archive in self.maps:
-                data = archive.tile(zoom, px, py)
-                if data:
-                    return render(data, z, (x - (px << up), y - (py << up), 1 << up))
+                try:
+                    data = archive.tile(zoom, px, py)
+                    if data:
+                        return render(data, z, (x - (px << up), y - (py << up), 1 << up))
+                except MapError as error:  # another map may cover this tile
+                    damage = error
+        if damage:
+            raise damage
         return None
 
     def places(self, archive, stopped=lambda: False):
@@ -394,20 +418,26 @@ class Library:
                 for y in range(max(0, int(y0)), min(limit, int(y1)) + 1):
                     if stopped():
                         return []
-                    data = archive.tile(z, x, y)
-                    if not data:
+                    try:
+                        self._places(archive, z, x, y, found)
+                    except MapError:
                         continue
-                    extent, features = decode(data, {"places"}).get("places", (4096, ()))
-                    for kind, props, parts in features:
-                        name = props.get("name")
-                        if kind != 1 or not name or not parts:
-                            continue
-                        lon, lat = unproject(x + parts[0][0][0] / extent, y + parts[0][0][1] / extent, z)
-                        rank = float(props.get("population_rank") or 0) + (20 if props.get("kind") == "country" else 0)
-                        key = (name, round(lon, 1), round(lat, 1))
-                        if key not in found:
-                            found[key] = [name, props.get("name:en") or "", round(lon, 5), round(lat, 5), rank, props.get("kind") or ""]
         return list(found.values())
+
+    @staticmethod
+    @checked
+    def _places(archive, z, x, y, found):
+        data = archive.tile(z, x, y)
+        extent, features = decode(data or b"", {"places"}).get("places", (4096, ()))
+        for kind, props, parts in features:
+            name = props.get("name")
+            if kind != 1 or not isinstance(name, str) or not name or not parts:
+                continue
+            lon, lat = unproject(x + parts[0][0][0] / extent, y + parts[0][0][1] / extent, z)
+            rank = float(props.get("population_rank") or 0) + (20 if props.get("kind") == "country" else 0)
+            key = (name, round(lon, 1), round(lat, 1))
+            if key not in found:
+                found[key] = [name, str(props.get("name:en") or ""), round(lon, 5), round(lat, 5), rank, str(props.get("kind") or "")]
 
 
 def project(lon, lat, z):

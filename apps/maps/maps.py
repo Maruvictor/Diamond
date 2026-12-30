@@ -12,7 +12,7 @@ import unicodedata
 from collections import OrderedDict
 from pathlib import Path
 
-from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad
+from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad, fill_screen
 from tiles import SIZE, Library, project, unproject
 
 STATE = Path("/tmp/maps-state")
@@ -425,7 +425,6 @@ class Maps(Pad):
 
 if __name__ == "__main__":
     window = tk.Tk()
-    window.title("Maps")
-    window.attributes("-fullscreen", True)
+    fill_screen(window, "Maps")
     Maps(window)
     window.mainloop()

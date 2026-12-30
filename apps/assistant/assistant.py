@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 
-from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad
+from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad, fill_screen
 from providers import SERVICES, ChatError, Settings, list_models, stream
 
 STATE = Path("/tmp/assistant-state")
@@ -380,7 +380,6 @@ class Assistant(Pad):
 
 if __name__ == "__main__":
     window = tk.Tk()
-    window.title("AI chat")
-    window.attributes("-fullscreen", True)
+    fill_screen(window, "AI chat")
     Assistant(window)
     window.mainloop()

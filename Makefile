@@ -196,6 +196,12 @@ test-build-pipeline:
 	$(PYTHON) -m unittest discover -s device/common -p test_component_ota.py -v
 	$(PYTHON) -m unittest discover -s device/common -p test_shared_build_cache.py -v
 	$(PYTHON) device/alcatel-9006w/mainline/test_captured.py
+
+# AI chat, Web, Maps, Board games and Retro games. Needs Pillow.
+.PHONY: test-pad-apps
+test-pad-apps:
+	for app in assistant browser emulators maps; do $(PYTHON) -B -m unittest discover -s apps/$$app -v || exit 1; done
+	$(PYTHON) -B -m unittest discover -s device/j36-ultra/tests -p test_pad_apps.py -v
 test-qualcomm: test-build-pipeline
 	cd tools && $(GO) test $(if $(HOST_TOOL_TAGS),-tags '$(HOST_TOOL_TAGS)') ./internal/qdl/... ./internal/qdlcli/... ./cmd/mvii-flash
 	cd device/alcatel-9006w/target-tools && $(GO) test ./...

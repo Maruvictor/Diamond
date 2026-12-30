@@ -142,13 +142,19 @@ def main(state=STATE, ready=None, library=None):
     screen = Gdk.Display.get_default().get_monitors().get_item(0).get_geometry()
     window.set_default_size(screen.width, screen.height)
     css = Gtk.CssProvider()
-    css.load_from_string("""window{background:#0e151f;color:#eef2f6} .bar{background:#1b2734;padding:3px 8px}
-        entry{background:#0e151f;color:#eef2f6;min-height:30px;border:0;box-shadow:none} label{color:#aab8c4;font-size:12px}
-        button{background:#2f465b;color:#eef2f6;border:0;min-height:26px;padding:1px 10px;box-shadow:none;text-shadow:none}
-        button label{color:inherit;font-size:inherit}
-        progressbar trough,progressbar progress{min-height:3px;border:0;border-radius:0;background:#1b2734}
-        progressbar progress{background:#7fd4c1} .menu{background:#0e151f;padding:14px 60px}
-        .menu button{min-height:34px;margin-bottom:5px;font-size:15px} .menu button:focus{background:#7fd4c1;color:#0e151f}""")
+    css.load_from_string("""
+        window { background: #0e151f; color: #eef2f6; }
+        .bar { background: #1b2734; padding: 3px 8px; }
+        entry { background: #0e151f; color: #eef2f6; min-height: 30px; border: 0; box-shadow: none; }
+        label { color: #aab8c4; font-size: 12px; }
+        button { background: #2f465b; color: #eef2f6; border: 0; min-height: 26px; padding: 1px 10px; box-shadow: none; text-shadow: none; }
+        button label { color: inherit; font-size: inherit; }
+        progressbar trough, progressbar progress { min-width: 2px; min-height: 3px; border: 0; border-radius: 0; background: #1b2734; }
+        progressbar progress { background: #7fd4c1; }
+        .menu { background: #0e151f; padding: 14px 60px; }
+        .menu button { min-height: 34px; margin-bottom: 5px; font-size: 15px; }
+        .menu button:focus { background: #7fd4c1; color: #0e151f; }
+    """)
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     bar = Gtk.Box(spacing=6, css_classes=["bar"])
     entry = Gtk.Entry(hexpand=True, placeholder_text="Search or enter an address")
@@ -233,7 +239,7 @@ def main(state=STATE, ready=None, library=None):
             view.load_uri(address(text))
 
     def go_back():
-        if stack.get_visible_child_name() == "menu" or entry.has_focus() or window.get_focus() is not None and window.get_focus().get_ancestor(Gtk.Entry):
+        if stack.get_visible_child_name() == "menu" or entry.has_focus() or (window.get_focus() is not None and window.get_focus().get_ancestor(Gtk.Entry)):
             ask_keyboard("H")
             page()
         elif view.is_loading():

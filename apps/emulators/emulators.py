@@ -11,8 +11,8 @@ import threading
 import tkinter as tk
 from pathlib import Path
 
-from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad
-from systems import PACKED, SYSTEMS, PlayError, bios_folder, save_name, scan, title, unpack
+from padkeys import ACCENT, BG, FOCUS, INK, MUTED, PANEL, WARN, Pad, fill_screen
+from systems import PACKED, SYSTEMS, PlayError, bios_folder, plausible, save_name, scan, title, unpack
 
 HERE = Path(__file__).resolve().parent
 STATE = Path("/tmp/emulator-state")
@@ -20,7 +20,7 @@ ROOTS = (Path("/tmp/roms-share"), Path("/tmp/roms-sd"), Path("/tmp/roms-card"))
 WORK = Path("/tmp/home/play")
 ITEMS = ("Resume", "Save state", "Load state", "State slot  ‹ ›", "Fast forward on / off", "Stretch picture on / off", "Restart game", "Back to library")
 TOASTS = ("State saved", "State loaded", "No saved state in this slot", "Could not save or load", "Fast forward on", "Fast forward off",
-          "Slot 1", "Slot 2", "Slot 3", "Slot 4")
+          "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Start + Select opens the menu")
 PROBLEMS = {"3": "The emulator could not be started.", "4": "This game file could not be read.",
             "5": "This game could not be opened. It may need a BIOS file or another version.", "6": "The display could not be opened."}
 
@@ -52,6 +52,10 @@ def artwork(folder):
     image.save(folder / "toasts.bmp")
 
 
+def count(number):
+    return f"{number:,} game" + "s" * (number != 1)
+
+
 class Emulators(Pad):
     final = "Find"
 
@@ -60,11 +64,12 @@ class Emulators(Pad):
         self.launch = launch or self.start
         self.canvas = tk.Canvas(root, highlightthickness=0, bg=BG)
         self.canvas.pack(fill="both", expand=True)
-        self.recent, self.stars, self.cores = [], [], {}
+        self.recent, self.stars, self.cores, self.picks = [], [], {}, {}
         self.load()
         self.games, self.scanning, self.closed = {}, True, False
         self.mode, self.shelf, self.selected, self.top, self.query = "home", "", 0, 0, ""
-        self.notice = PROBLEMS.get(os.environ.pop("DIAMOND_PLAY_ERROR", ""), "")
+        self.problem = os.environ.pop("DIAMOND_PLAY_ERROR", "")
+        self.notice = PROBLEMS.get(self.problem, "")
         self.results = queue.SimpleQueue()
         root.bind("<Configure>", lambda e: self.draw() if e.widget == root else None)
         root.bind("<KeyPress>", self.key)
@@ -80,6 +85,9 @@ class Emulators(Pad):
             self.recent = [p for p in data["recent"] if isinstance(p, str)][:30]
             self.stars = [p for p in data["stars"] if isinstance(p, str)][:500]
             self.cores = {k: v for k, v in data["cores"].items() if k in SYSTEMS and v in [c[0] for c in SYSTEMS[k].cores]}
+            # The card can be edited elsewhere. Accept known emulators only.
+            known = {c[0] for s in SYSTEMS.values() for c in s.cores}
+            self.picks = {k: v for k, v in data.get("picks", {}).items() if v in known}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
@@ -88,7 +96,7 @@ class Emulators(Pad):
         try:
             fd, temporary = tempfile.mkstemp(dir=self.state)
             with os.fdopen(fd, "w") as file:
-                json.dump({"recent": self.recent, "stars": self.stars, "cores": self.cores}, file)
+                json.dump({"recent": self.recent, "stars": self.stars, "cores": self.cores, "picks": self.picks}, file)
             os.replace(temporary, self.state / "library.json")
             return True
         except OSError:
@@ -126,8 +134,21 @@ class Emulators(Pad):
             if self.open(shelf):
                 names = [self.mark(p) for _, p in self.items()]
                 self.selected = names.index(place["game"]) if place["game"] in names else 0
+                if self.problem == "5" and place["game"] in names:
+                    self.retry(place["game"], place["tried"])
         except (OSError, ValueError, KeyError, TypeError):
             pass
+
+    def retry(self, name, tried):
+        """Some games only start in one emulator. Find it and remember it."""
+        system, path = self.index[name]
+        left = [c for c, _ in SYSTEMS[system].cores if c not in tried]
+        self.problem = ""
+        if left and plausible(path, system, self.work / "game"):
+            self.picks[name] = left[0]
+            self.play(system, path, tried)
+        elif self.picks.pop(name, None):
+            self.store()
 
     # Lists
 
@@ -195,7 +216,7 @@ class Emulators(Pad):
                                       "BIOS files go in  roms/bios.  Then come back and press Y.")):
                 self.text(24, 84 + i * 28, line, 15, INK, width=self.w - 48)
         else:
-            self.text(self.w - 20, 27, f"{sum(len(p) for p in self.games.values()):,} games", 13, MUTED, anchor="e")
+            self.text(self.w - 20, 27, count(sum(len(p) for p in self.games.values())), 13, MUTED, anchor="e")
             self.rows([(name, f"{count:,}") for _, name, count in shelves], self.h - 34)
         self.footer("A  Open     Start  Search     Y  Look again     B  Close")
 
@@ -207,7 +228,7 @@ class Emulators(Pad):
         self.text(20, 26, names.get(self.shelf) or SYSTEMS[self.shelf].name, 22, INK, True, self.w - 260)
         items = self.items()
         note = "" if self.shelf in names else dict(SYSTEMS[self.shelf].cores)[self.core(self.shelf)]
-        self.text(self.w - 20, 27, note or f"{len(items)} games", 13, MUTED, width=230, anchor="e")
+        self.text(self.w - 20, 27, note or count(len(items)), 13, MUTED, width=230, anchor="e")
         if items:
             self.rows([(("★  " if self.mark(p) in self.stars else "") + title(p), SYSTEMS[k].name if self.shelf in names else p.suffix[1:].upper())
                        for k, p in items], self.h - 34)
@@ -263,6 +284,7 @@ class Emulators(Pad):
         elif key == "F2" and self.shelf in SYSTEMS:
             names = [c[0] for c in SYSTEMS[self.shelf].cores]
             if len(names) > 1:
+                self.picks = {k: v for k, v in self.picks.items() if v not in names}
                 self.cores[self.shelf] = names[(names.index(self.core(self.shelf)) + 1) % len(names)]
                 self.store()
                 self.notice = "Now using " + dict(SYSTEMS[self.shelf].cores)[self.core(self.shelf)] + ". Save states do not carry over."
@@ -285,7 +307,7 @@ class Emulators(Pad):
             i = letters.index(letters[i])
         self.selected = max(0, min(len(items) - 1, i))
 
-    def play(self, system, path):
+    def play(self, system, path, tried=()):
         self.notice = "Starting…"
         self.draw()
         self.win.update_idletasks()
@@ -301,10 +323,13 @@ class Emulators(Pad):
             spare = self.work / "system"
             spare.mkdir(exist_ok=True)
             name = self.mark(path)
+            core = self.picks.get(name)
+            if core not in [c for c, _ in SYSTEMS[system].cores]:
+                core = self.core(system)
             self.recent = ([name] + [r for r in self.recent if r != name])[:30]
             self.store()
-            (self.work / "place.json").write_text(json.dumps({"shelf": self.shelf, "query": self.query, "game": name}))
-            command = [str(HERE / "bin/player"), str(HERE / f"cores/{self.core(system)}.so"), str(game), str(saves),
+            (self.work / "place.json").write_text(json.dumps({"shelf": self.shelf, "query": self.query, "game": name, "tried": [*tried, core]}))
+            command = [str(HERE / "bin/player"), str(HERE / f"cores/{core}.so"), str(game), str(saves),
                        str(bios_folder(self.roots, spare)), str(self.work / "art"), save_name(path)]
         except (OSError, PlayError) as error:
             self.notice = str(error) if isinstance(error, PlayError) else "This game could not be started."
@@ -325,8 +350,7 @@ class Emulators(Pad):
 
 if __name__ == "__main__":
     window = tk.Tk()
-    window.title("Retro games")
-    window.attributes("-fullscreen", True)
+    fill_screen(window, "Retro games")
     Emulators(window)
     window.mainloop()
     sys.exit(0)

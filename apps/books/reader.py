@@ -462,6 +462,8 @@ class Reader:
 if __name__ == "__main__":
     root = tk.Tk()
     root.title("Books")
+    # The J36 app runner has no window manager to apply the fullscreen state.
+    root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
     root.attributes("-fullscreen", True)
     reader = Reader(root)
     root.mainloop()

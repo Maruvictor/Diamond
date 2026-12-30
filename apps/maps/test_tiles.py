@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MPL-2.0 OR GPL-2.0-or-later
+import contextlib
 import gzip
+import random
 import struct
 import tempfile
 import unittest
 from pathlib import Path
 
-from tiles import Archive, Library, MapError, project, tile_id, unproject
+from tiles import Archive, Library, MapError, project, render, tile_id, unproject
 
 
 def number(n):
@@ -68,6 +70,27 @@ class Tiles(unittest.TestCase):
             Archive(self.root / "b.pmtiles")
         with self.assertRaises(MapError):
             library.maps[1].tile(0, 0, 0)
+
+    def test_random_damage_never_raises_another_error(self):
+        path = self.root / "a.pmtiles"
+        good, chance = path.read_bytes(), random.Random(1)
+        tile = Archive(path).tile(0, 0, 0)
+        for _ in range(400):
+            data = bytearray(tile)
+            for _ in range(chance.choice((1, 2, 8))):
+                data[chance.randrange(len(data))] = chance.randrange(256)
+            with contextlib.suppress(MapError):
+                render(bytes(data), 0)
+            data = bytearray(good)
+            data[chance.randrange(len(data))] ^= 1 << chance.randrange(8)
+            path.write_bytes(data)
+            with contextlib.suppress(MapError):
+                Library([self.root]).draw(1, 1, 1)
+
+    def test_a_damaged_map_does_not_hide_another(self):
+        good = (self.root / "a.pmtiles").read_bytes()
+        (self.root / "0.pmtiles").write_bytes(good[:-20])  # read first
+        self.assertEqual(Library([self.root]).draw(0, 0, 0)[1][0][1], "Málaga")
 
 
 if __name__ == "__main__":

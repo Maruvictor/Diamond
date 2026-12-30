@@ -19,7 +19,7 @@
 #include "libretro.h"
 
 enum { RESUME, SAVE, LOAD, SLOT, FAST, SHAPE, RESET, QUIT, ITEMS };
-enum { T_SAVED, T_LOADED, T_EMPTY, T_FAILED, T_FAST_ON, T_FAST_OFF, T_SLOT, T_LAST = T_SLOT + 4 };
+enum { T_SAVED, T_LOADED, T_EMPTY, T_FAILED, T_FAST_ON, T_FAST_OFF, T_SLOT, T_HINT = T_SLOT + 4 };
 #define ROW 34
 #define FIELDS 256
 
@@ -387,6 +387,8 @@ int main(int argc, char **argv) {
         } else fprintf(stderr, "Player: no sound: %s\n", SDL_GetError());
     }
     open_sram();
+    toast = T_HINT;
+    toast_until = SDL_GetTicks() + 3000;
     double fps = av.timing.fps > 10 && av.timing.fps < 130 ? av.timing.fps : 60;
     double next = SDL_GetTicks();
     Uint32 stored = SDL_GetTicks(), measured = stored;
