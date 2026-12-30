@@ -29,7 +29,7 @@ It builds on [Diamond](https://github.com/Cybertwip/Diamond), a lightweight Linu
 | Obsidian | Planned | Reading and writing the notes in an Obsidian vault |
 | Nintendo 64 and PSP | Idea | Emulators for both, as far as the chip allows |
 
-The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. **There is no firmware to install yet:** the first complete build stopped with an error on December 30, 2026. The error is fixed, and a new build has to confirm it. Planned parts can change.
+The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). The first complete firmware with these parts was built on December 30, 2026. **It has not been tried on a J36 yet.** Planned parts can change.
 
 ## The new look
 
@@ -99,7 +99,7 @@ Offline maps with place search and saved places. You choose the regions and copy
 ![Six steps: back up, check the device, get the files, try a dry run, install, start and set up](docs/images/j36/install.webp)
 
 > [!NOTE]
-> There is no finished firmware for the new parts yet. These steps show how the installation will work.
+> The firmware builds, but nobody has installed it on a J36 yet. Follow these steps only if you have a complete backup and can accept that something goes wrong.
 
 These steps are for a Mac. The [build and flash guide](docs/build-and-flash.md) covers Windows, Linux and problems in more detail.
 
@@ -143,6 +143,13 @@ Find the line that ends in `mmcblk0`. The known 4 GB model shows **3817472** blo
 | `boot-j36-ultra-arm32` | `build/package/arm/j36-ultra/` |
 | `apps-arm32` | `build/package/arm/` |
 | `tools-macos` | `build/package/tools/macos/` |
+
+If `tools-macos` is missing, GitHub had no free Mac for that part. Open the run and choose **Re-run jobs → Re-run failed jobs**, or build the tool on your own Mac in the project folder:
+
+```sh
+brew install go libusb pkg-config llvm lld
+make tools PLATFORM=macos
+```
 
 To build on your own computer instead, follow the [build guide](docs/build-and-flash.md).
 
@@ -206,7 +213,7 @@ Delete `keys.txt` after AI chat confirms that it copied the keys. Never put real
 | Game player | Memory checkers on five emulators, with damaged save files | No errors |
 | Dashboard | 1,079 tests on three device profiles | All pass |
 
-**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The first complete firmware build with these tiles stopped with an error on December 30, 2026. The error is fixed, and a new build has to confirm it. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
+**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The complete firmware was built on December 30, 2026, but it has not run on a device. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
 
 Run the checks for the new tiles with `make test-pad-apps` on the `j36-tiles` branch. They need Python 3 with Pillow and a C compiler.
 
