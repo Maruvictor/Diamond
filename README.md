@@ -1,6 +1,6 @@
 # Diamond for the J36 Ultra
 
-![A drawing of a handheld with the Diamond Home screen, above five app screens: Retro games, Board games, AI chat, Web and Maps](docs/images/j36/overview.webp)
+![A drawing of the J36 Ultra with the Diamond Home screen, next to five app screens (Retro games, Board games, AI chat, Web and Maps) and the four buttons on the back](docs/images/j36/overview.webp)
 
 **Work in progress.** This is a hobby project to tinker with the **J36 Ultra** (MediaTek MT6592, 1 GB of memory) and to expand what it can do over time. Expect unfinished parts, changes and rough edges.
 
@@ -29,7 +29,7 @@ It builds on [Diamond](https://github.com/Cybertwip/Diamond), a lightweight Linu
 | Obsidian | Planned | Reading and writing the notes in an Obsidian vault |
 | Nintendo 64 and PSP | Idea | Emulators for both, as far as the chip allows |
 
-The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. **There is no firmware to install yet:** the first complete build stopped with an error on December 30, 2026. Planned parts can change.
+The code is on the [`j36-tiles` branch](https://github.com/Maruvictor/Diamond/tree/j36-tiles). It moves to the main branch once a complete firmware build has passed. **There is no firmware to install yet:** the first complete build stopped with an error on December 30, 2026. The error is fixed, and a new build has to confirm it. Planned parts can change.
 
 ## The new look
 
@@ -206,7 +206,7 @@ Delete `keys.txt` after AI chat confirms that it copied the keys. Never put real
 | Game player | Memory checkers on five emulators, with damaged save files | No errors |
 | Dashboard | 1,079 tests on three device profiles | All pass |
 
-**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The first complete firmware build with these tiles stopped with an error on December 30, 2026. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
+**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The first complete firmware build with these tiles stopped with an error on December 30, 2026. The error is fixed, and a new build has to confirm it. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
 
 Run the checks for the new tiles with `make test-pad-apps` on the `j36-tiles` branch. They need Python 3 with Pillow and a C compiler.
 
@@ -323,4 +323,4 @@ Diamond's own code is available under [MPL 2.0 or GPL 2.0 or later](device/j36-u
 - Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, prepared by [Protomaps](https://protomaps.com/)
 - Games in the pictures: Thwaite and Concentration Room © Damian Yerrick (GPL 3.0), Blast Arena Advance © Mathew Carr (MIT)
 
-The app pictures are screens from the test system. The handheld around the Home screen is a drawing, not a photo of the J36 Ultra.
+The app pictures are screens from the test system. The J36 Ultra around the Home screen is a drawing, not a photo.
