@@ -162,7 +162,7 @@ def main(state=STATE, ready=None, library=None):
     more = Gtk.Button(label="Menu", focusable=False)
     for widget in (back, entry, more):
         bar.append(widget)
-    progress = Gtk.ProgressBar()
+    progress = Gtk.ProgressBar(opacity=0)
     hint = Gtk.Label(xalign=0, margin_start=12, margin_top=3, margin_bottom=4, ellipsize=3)
     guide = "Stick  Pointer    A  Click    Pad  Scroll    L1/R1  Page    X  Address    Y  Menu    B  Back"
     menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["menu"])
@@ -329,6 +329,7 @@ def main(state=STATE, ready=None, library=None):
     def loading(*args):
         value = view.get_estimated_load_progress()
         progress.set_fraction(value if view.is_loading() else 0)
+        progress.set_opacity(view.is_loading())  # keep its space
 
     def moved(*args):
         uri = view.get_uri() or ""

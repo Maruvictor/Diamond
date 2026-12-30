@@ -2,9 +2,11 @@
 
 A game library and player for the J36 Ultra. It includes no games and no BIOS files.
 
+Folder names can be short, as in the table, or complete, such as `Nintendo - Game Boy Advance`.
+
 | System | Folder names | Emulator |
 | --- | --- | --- |
-| Game Boy Advance | `gba` | mGBA, or gpSP for speed (press Y in the list) |
+| Game Boy Advance | `gba` | mGBA, or gpSP for speed (press Y in the list). A game that does not start in one is tried in the other. |
 | Game Boy, Color | `gb`, `gbc` | mGBA |
 | NES / Famicom | `nes`, `fc` | FCEUmm |
 | Super Nintendo | `snes`, `sfc` | Supafaust |

@@ -1,6 +1,183 @@
-# Diamond
+# Diamond for the J36 Ultra
 
-Diamond is a lightweight Linux OS for handhelds and tablets, with one dashboard for controllers and touchscreens.
+![A drawing of a handheld with the Diamond Home screen, above five app screens: Retro games, Board games, AI chat, Web and Maps](docs/images/j36/overview.webp)
+
+Diamond is a lightweight Linux system for handhelds and tablets, made by [Cybertwip](https://github.com/Cybertwip/Diamond). This fork adds five tiles to the Home screen of the **J36 Ultra** (MediaTek MT6592, 1 GB of memory): Retro games, Board games, AI chat, Web and Maps.
+
+> [!WARNING]
+> **The new tiles have not run on a real J36 yet.** They were tested on ARM Linux in an emulator. Installing Diamond overwrites the stock system and its games. Make the backups in step 1 before you write anything to the device.
+
+[What it can do](#what-it-can-do) · [Install](#install) · [Set up the tiles](#set-up-the-tiles) · [What was tested](#what-was-tested) · [The original project](#the-original-project)
+
+## What it can do
+
+<p align="center"><img src="docs/images/j36/home.webp" width="480" alt="The five new tiles turn on the Diamond Home screen"></p>
+
+### Retro games
+
+![The game library, a Game Boy Advance game and the game menu with save states](docs/images/j36/retro-games.webp)
+
+The library finds games on your card and sorts them by system. It reads the FAT32 or exFAT card from the stock system without changing your games. Saves go to one new folder, `diamond-saves`.
+
+- **Systems:** Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, 32X, Master System, Game Gear, PlayStation, arcade, Neo Geo, PC Engine, Neo Geo Pocket, WonderSwan and Atari 2600.
+- **In a game:** hold **Start + Select** for four save states, fast forward, picture shape and restart.
+- **Game Boy Advance:** choose an accurate or a fast emulator. If a game does not start in one, the player tries the other and remembers it.
+- **Not included:** games, BIOS files, and emulators for PSP and Nintendo 64.
+
+[Folders, BIOS files and controls](apps/emulators/README.md)
+
+### Board games
+
+![The board list, the world map and a game of Nine Men's Morris](docs/images/j36/board-games.webp)
+
+90 traditional games by [@maru_concepts](https://www.instagram.com/maru_concepts/), offline. Browse by board or on the world map, then learn, play or watch.
+
+[Controls](apps/boardgames/README.md)
+
+### AI chat
+
+![The list of AI services and a sample chat with a local test server](docs/images/j36/ai-chat.webp)
+
+Text chats with Claude, Mistral, ChatGPT, Gemini, Grok, OpenRouter or your own server. You need an API key for each service. A chat subscription usually does not include one.
+
+[Add your keys](apps/assistant/README.md)
+
+### Web
+
+![The browser start page and its menu](docs/images/j36/web.webp)
+
+A browser with an on-screen pointer, bookmarks and a keyboard. Pages run in WebKit's sandbox. Heavy pages can run out of memory on this device.
+
+[Controls](apps/browser/README.md)
+
+### Maps
+
+![Two map views of Valletta, one with street names](docs/images/j36/maps.webp)
+
+Offline maps with place search and saved places. You choose the regions and copy them to the card. There is no GPS position and no route planning.
+
+[Prepare a region](apps/maps/README.md)
+
+### Already in Diamond
+
+**Virtua** runs Android apps, some 32-bit Windows programs and Linux games. Home also has tiles for media, books, storage, a password vault, Xbox streaming, camera and settings. [See the original tour](#the-original-project).
+
+## Install
+
+![Six steps: back up, check the device, get the files, try a dry run, install, start and set up](docs/images/j36/install.webp)
+
+These steps are for a Mac. The [build and flash guide](docs/build-and-flash.md) covers Windows, Linux and problems in more detail.
+
+You need a J36 Ultra with at least half its battery, a USB **data** cable, a free GitHub account and the device tools:
+
+```sh
+brew install android-platform-tools libusb
+```
+
+### 1. Back up
+
+Turn on USB debugging in Android's developer options, connect the device and copy the preinstalled games:
+
+```sh
+mkdir -p ~/j36-backup && cd ~/j36-backup
+adb pull /system/etc/homegames
+adb pull /system/etc/onlinegames
+```
+
+Then put the SD card in your Mac and copy everything on it, including hidden files.
+
+Look for the stock firmware of your exact board as well, and keep it. The flash tool saves only the original bootloader. **Without the stock firmware you may not be able to go back.**
+
+### 2. Check the device
+
+```sh
+adb shell cat /proc/partitions
+```
+
+Find the line that ends in `mmcblk0`. The known 4 GB model shows **3817472** blocks. If your number is different, stop here and keep the full output. The storage layout of your model has to be checked first. Do not force the installation.
+
+### 3. Get the files
+
+1. Fork this repository on GitHub, or use this one if it is yours. Keep it public, because the build runs only in public repositories.
+2. Open **Actions**, enable workflows, then choose **Nightly firmware → Run workflow**.
+3. When it finishes, download three artifacts **from the same run**. GitHub keeps them for one day.
+4. Clone your repository and unpack the artifacts into it:
+
+| Artifact | Folder in the project |
+| --- | --- |
+| `boot-j36-ultra-arm32` | `build/package/arm/j36-ultra/` |
+| `apps-arm32` | `build/package/arm/` |
+| `tools-macos` | `build/package/tools/macos/` |
+
+To build on your own computer instead, follow the [build guide](docs/build-and-flash.md).
+
+### 4. Try a dry run
+
+Run this in the project folder. It checks the files and does not touch the device.
+
+```sh
+chmod +x build/package/tools/macos/flash
+build/package/tools/macos/flash j36-ultra --dry-run
+```
+
+Continue only if it reports no errors.
+
+### 5. Install
+
+> [!CAUTION]
+> This overwrites the stock system and can erase all Android data. Keep the battery in and the cable connected until the tool is done.
+
+1. Turn the J36 off and remove the SD card.
+2. Start the installation and read the prompt before you confirm:
+
+   ```sh
+   build/package/tools/macos/flash j36-ultra --verify --reboot
+   ```
+
+3. Hold **Power + L1** and connect the cable to the **OTG** port when the tool asks. Release the buttons once it finds the device.
+
+If it stops with an error, do not start the device. Fix the cause and repeat the same command. Keep the files that the tool saves in `firmware/backups/j36-ultra/`.
+
+### 6. Start and set up
+
+Set the date, time and Wi-Fi in **Settings**. Secure connections fail while the clock is wrong. Then put the SD card back in.
+
+> [!IMPORTANT]
+> Diamond offers to initialize a card from the stock system. Press **B** to keep your games. **Y starts erasing the whole card.**
+
+## Set up the tiles
+
+Your original game card works as it is. For everything else, use a second card that Diamond initializes. It appears on your Mac as the **VIRTUA** drive.
+
+```text
+VIRTUA/
+├── roms/       games in folders such as gba, nes or snes
+│   └── bios/   BIOS files, if a system needs them
+├── ai/
+│   └── keys.txt
+└── maps/       regions as .pmtiles files
+```
+
+Delete `keys.txt` after AI chat confirms that it copied the keys. Never put real keys in this repository.
+
+## What was tested
+
+| Area | Checks | Result |
+| --- | --- | --- |
+| Runner and apps on ARM Linux with 1 GB of memory | Every new tile and Books opened and closed five times, some with a pause | No crashes, no processes or mounts left behind |
+| SD cards | FAT32, exFAT, ext4 and write-protected | Games unchanged, saves kept after a restart |
+| Emulators | 246 free homebrew games on Game Boy Advance, NES, Super Nintendo and Mega Drive | No crashes. mGBA refused six games that gpSP runs |
+| Damaged files | About 145,000 altered maps, archives, key files and settings | One clear message, no crash |
+| Game player | Memory checkers on five emulators, with damaged save files | No errors |
+| Dashboard | 1,079 tests on three device profiles | All pass |
+
+**Still open:** speed, sound, buttons, battery use and Wi-Fi on a real J36. The complete firmware image has not been built with these tiles. The PlayStation, arcade, PC Engine, Neo Geo Pocket, WonderSwan and Atari emulators start, but no games were tested in them.
+
+Run the checks for the new tiles with `make test-pad-apps`. They need Python 3 with Pillow and a C compiler.
+
+## The original project
+
+Everything below comes from [Cybertwip/Diamond](https://github.com/Cybertwip/Diamond), which also supports other devices.
 
 | Diamond Home | Virtua |
 | :---: | :---: |
@@ -13,7 +190,7 @@ Open **Virtua** to find Android apps, Windows programs and Linux games together.
 *The previews use the dashboard and Virtua renderers with simulated status indicators and sample installations. The ReganX card illustrates a deployment with a game name and no icon.*
 
 <details>
-<summary>Explore the Home tiles and touch controls</summary>
+<summary>Explore the original Home tiles and touch controls</summary>
 
 | Virtua | NeoGeo |
 | :---: | :---: |
@@ -31,7 +208,7 @@ Open **Virtua** to find Android apps, Windows programs and Linux games together.
 
 </details>
 
-## Devices
+### Devices
 
 | Device | Build target | Status |
 | --- | --- | --- |
@@ -45,15 +222,12 @@ It also includes Galaxy A06, A15 and A55 diagnostic profiles and a native
 Its signed ARM926 Linux RAM diagnostic requires a running Diamond loader.
 Stock Vizio firmware cannot install it.
 
-## Compatibility
+### Funding
 
-Diamond uses Wine and Box86 to run supported 32-bit Windows apps.
+The original project states that it receives funding from Microsoft. This fork is a separate hobby project.
 
-## Funding
-
-Diamond receives funding from Microsoft.
-
-## Build
+<details>
+<summary>Build targets, packages and developer tools</summary>
 
 Finished releases go in `build/package/`. Build files, logs, caches and reports go in `build/stage/`. Each release works independently of staging. See the [output layout](docs/build-and-flash.md#build-outputs).
 
@@ -103,3 +277,15 @@ The ARM32 Android runtime uses [vendored app sources](apps/VENDORED-ANDROID.md),
 - [Deploy and debug apps](device/common/APP-DEPLOYMENT.md)
 - [Legacy host-side component updates](device/common/COMPONENT-OTA.md)
 - [License notices](LICENSES.md)
+
+</details>
+
+## Licenses and credits
+
+Diamond's own code is available under [MPL 2.0 or GPL 2.0 or later](device/j36-ultra/LICENSE). The [license notices](LICENSES.md) list every included part. **PicoDrive and FinalBurn Neo do not allow commercial use**, so remove them before you sell a device or image with this system.
+
+- Board games: [@maru_concepts](https://www.instagram.com/maru_concepts/)
+- Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, prepared by [Protomaps](https://protomaps.com/)
+- Games in the pictures: Thwaite © Damian Yerrick (GPL 3.0) and Blast Arena Advance © Mathew Carr (MIT)
+
+The app pictures are screens from the test system. The handheld around the Home screen is a drawing, not a photo of the J36 Ultra.
