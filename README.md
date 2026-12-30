@@ -2,7 +2,7 @@
 
 ![A drawing of the J36 Ultra with the Diamond Home screen, next to five app screens (Retro games, Board games, AI chat, Web and Maps) and the four buttons on the back](docs/images/j36/overview.webp)
 
-**Work in progress.** This is a hobby project to tinker with the **J36 Ultra** (MediaTek MT6592, 1 GB of memory) and to expand what it can do over time. Expect unfinished parts, changes and rough edges.
+**Work in progress.** This is a hobby project to tinker with the **J36 Ultra** (MediaTek MT6592, 1 GB of memory) and to expand what it can do over time. Expect unfinished parts, changes and rough edges. It is not a Microsoft product.
 
 [Why this exists](#why-this-exists) · [Where it stands](#where-it-stands) · [The new look](#the-new-look) · [What it can do](#what-it-can-do) · [Install](#install) · [What was tested](#what-was-tested) · [The original project](#the-original-project)
 
@@ -259,7 +259,7 @@ Stock Vizio firmware cannot install it.
 
 ### Funding
 
-The original project states that it receives funding from Microsoft. This fork is a separate hobby project.
+The original project states that it receives funding from Microsoft. This fork is a separate hobby project and **not a Microsoft product**.
 
 <details>
 <summary>Build targets, packages and developer tools</summary>
